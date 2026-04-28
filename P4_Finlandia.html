@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Práctica 4 — Transporte Finlandia 2025</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --blue:       #003580;
+  --blue-mid:   #005EB8;
+  --blue-light: #4A90D9;
+  --blue-pale:  #D6E8F7;
+  --blue-mist:  #E8F0F8;
+  --white:      #FFFFFF;
+  --snow:       #F4F8FC;
+  --ink:        #0A1628;
+  --gold:       #C8A84B;
+  --gold-light: #EDD98A;
+  --muted:      #5A6A7E;
+  --border:     #C8D9EE;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--snow); color: var(--ink); font-family: 'Source Sans 3', sans-serif; font-weight: 300; min-height: 100vh; }
+
+/* HEADER */
+.header {
+  background: var(--blue);
+  border-bottom: 4px solid var(--gold);
+  padding: 20px 34px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+  position: relative; overflow: hidden;
+}
+.header::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 80% 140% at 10% 50%, rgba(255,255,255,0.04) 0%, transparent 60%); pointer-events:none; }
+.hcross { position:absolute; inset:0; pointer-events:none; opacity:0.04; }
+.hcross::before { content:''; position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); height:70px; background:white; }
+.hcross::after  { content:''; position:absolute; top:0; bottom:0; left:28%; width:70px; background:white; }
+.header-left { display:flex; align-items:center; gap:14px; position:relative; z-index:2; }
+.flag { font-size:2.4rem; }
+.header-title h1 { font-family:'Playfair Display',serif; font-size:clamp(1.1rem,2.2vw,1.65rem); font-weight:900; color:white; line-height:1.1; }
+.header-title h1 .air { color:#EDD98A; }
+.header-title h1 .sea { color:#7BD4EA; }
+.header-sub { font-size:0.72rem; color:rgba(255,255,255,0.6); margin-top:4px; }
+.header-stats { display:flex; gap:8px; flex-wrap:wrap; position:relative; z-index:2; }
+.hstat { background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:10px; padding:8px 14px; text-align:center; min-width:84px; }
+.hstat-num { font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:700; display:block; color:white; }
+.hstat-num.air { color:#EDD98A; } .hstat-num.sea { color:#7BD4EA; } .hstat-num.tot { color:var(--gold); }
+.hstat-lbl { font-size:0.62rem; color:rgba(255,255,255,0.55); text-transform:uppercase; letter-spacing:1px; }
+
+/* TABS */
+.cat-tabs { background:var(--blue-mid); border-bottom:2px solid var(--border); padding:0 34px; display:flex; gap:0; overflow-x:auto; }
+.cat-tab { background:transparent; border:none; border-bottom:3px solid transparent; color:rgba(255,255,255,0.55); padding:12px 20px; font-family:inherit; font-size:0.78rem; font-weight:600; cursor:pointer; letter-spacing:0.5px; text-transform:uppercase; transition:all 0.2s; white-space:nowrap; margin-bottom:-2px; }
+.cat-tab:hover { color:white; }
+.cat-tab.a-all { color:var(--gold); border-bottom-color:var(--gold); }
+.cat-tab.a-air { color:#EDD98A; border-bottom-color:#EDD98A; }
+.cat-tab.a-sea { color:#7BD4EA; border-bottom-color:#7BD4EA; }
+
+/* LAYOUT */
+.dashboard { display:grid; grid-template-columns:310px 1fr; height:calc(100vh - 142px); min-height:560px; }
+
+/* SIDEBAR */
+.sidebar { background:var(--white); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+.sb-scroll { overflow-y:auto; flex:1; padding:16px; }
+.sb-scroll::-webkit-scrollbar { width:3px; }
+.sb-scroll::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+.filter-row { display:flex; gap:7px; margin-bottom:14px; flex-wrap:wrap; }
+.fb { background:var(--snow); border:1.5px solid var(--border); border-radius:20px; color:var(--muted); padding:4px 12px; font-family:inherit; font-size:0.73rem; font-weight:600; cursor:pointer; transition:all 0.2s; white-space:nowrap; }
+.fb:hover { border-color:var(--blue); color:var(--blue); }
+.fb.a-all { background:var(--gold); border-color:var(--gold); color:var(--ink); }
+.fb.a-air { background:var(--blue); border-color:var(--blue); color:white; }
+.fb.a-sea { background:#0072A3; border-color:#0072A3; color:white; }
+
+.leg-title { font-size:0.63rem; text-transform:uppercase; letter-spacing:2px; color:var(--muted); margin-bottom:7px; font-weight:600; }
+.leg-items { display:flex; flex-direction:column; gap:4px; margin-bottom:14px; }
+.leg-item { display:flex; align-items:center; gap:8px; font-size:0.77rem; color:var(--muted); padding:3px 5px; border-radius:5px; cursor:pointer; transition:all 0.15s; }
+.leg-item:hover { background:var(--blue-mist); color:var(--ink); }
+.ldot { width:10px; height:10px; border-radius:50%; border:1.5px solid rgba(0,0,0,0.1); flex-shrink:0; }
+.lline { width:20px; height:3px; border-radius:2px; flex-shrink:0; }
+.ldash { width:20px; height:0; border-top:3px dashed; flex-shrink:0; opacity:0.75; }
+.sep { height:1px; background:var(--border); margin:10px 0; }
+
+.chart-mini { background:var(--snow); border:1px solid var(--border); border-radius:9px; padding:11px; margin-bottom:12px; }
+.chart-mini h4 { font-size:0.64rem; color:var(--muted); font-weight:600; margin-bottom:7px; text-transform:uppercase; letter-spacing:0.8px; }
+.chart-mini canvas { max-height:140px; }
+
+/* INFO PANEL */
+.info-panel { border-top:2px solid var(--gold); padding:13px 16px; background:var(--blue); min-height:155px; flex-shrink:0; }
+.ip-title { font-family:'Playfair Display',serif; font-size:0.92rem; font-weight:700; color:white; margin-bottom:2px; }
+.ip-sub { font-size:0.7rem; color:rgba(255,255,255,0.5); margin-bottom:9px; }
+.ip-rows { display:flex; flex-direction:column; gap:3px; }
+.ip-row { display:flex; justify-content:space-between; font-size:0.74rem; padding:2.5px 0; border-bottom:1px solid rgba(255,255,255,0.07); }
+.ip-lbl { color:rgba(255,255,255,0.5); } .ip-val { color:white; font-weight:500; }
+
+.badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:0.65rem; font-weight:600; margin-top:6px; }
+.bha { background:rgba(139,0,0,0.15); color:#C0392B; border:1px solid rgba(139,0,0,0.4); }
+.bhs { background:rgba(0,40,85,0.15); color:#2E86AB; border:1px solid rgba(0,40,85,0.4); }
+.bla { background:rgba(192,57,43,0.15); color:#E07B3A; border:1px solid rgba(192,57,43,0.35); }
+.brg { background:rgba(224,123,58,0.15); color:#c05a10; border:1px solid rgba(224,123,58,0.4); }
+.bml { background:rgba(244,184,96,0.2); color:#9a6200; border:1px solid rgba(244,184,96,0.5); }
+.bsr { background:rgba(0,94,184,0.15); color:#005EB8; border:1px solid rgba(0,94,184,0.4); }
+.bal { background:rgba(61,170,120,0.15); color:#2a8a5a; border:1px solid rgba(61,170,120,0.4); }
+
+/* MAP AREA */
+.map-area { position:relative; }
+#main-map { width:100%; height:100%; z-index:1; }
+
+/* ROUTE PANEL (floating) */
+.rp {
+  position:absolute; top:12px; left:12px; z-index:500;
+  background:var(--white); border:1px solid var(--border); border-radius:12px;
+  box-shadow:0 4px 20px rgba(0,53,128,0.13); width:262px; max-height:calc(100% - 24px);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.rp-head { background:var(--blue); padding:11px 13px; flex-shrink:0; }
+.rp-head h3 { font-size:0.72rem; font-weight:600; color:white; text-transform:uppercase; letter-spacing:1px; margin-bottom:7px; }
+.rp-sel { width:100%; padding:6px 9px; border:1px solid rgba(255,255,255,0.28); border-radius:6px; background:rgba(255,255,255,0.1); color:white; font-family:inherit; font-size:0.75rem; cursor:pointer; outline:none; }
+.rp-sel option { background:var(--blue); color:white; }
+.rp-filt { padding:7px 13px; background:var(--blue-mist); border-bottom:1px solid var(--border); display:flex; gap:5px; flex-wrap:wrap; flex-shrink:0; }
+.rf { padding:3px 9px; border-radius:20px; background:white; border:1.5px solid var(--border); font-family:inherit; font-size:0.68rem; font-weight:600; color:var(--muted); cursor:pointer; transition:all 0.15s; }
+.rf:hover { border-color:var(--blue); color:var(--blue); }
+.rf.ra.active { background:var(--gold); border-color:var(--gold); color:var(--ink); }
+.rf.rd.active { background:var(--blue); border-color:var(--blue); color:white; }
+.rf.ri.active { background:#0072A3; border-color:#0072A3; color:white; }
+.rf.rc.active { background:#b02020; border-color:#b02020; color:white; }
+.rp-body { flex:1; overflow-y:auto; padding:9px 13px; }
+.rp-body::-webkit-scrollbar { width:3px; }
+.rp-body::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+.rp-stats { display:flex; gap:5px; margin-bottom:9px; flex-wrap:wrap; }
+.rp-stat { flex:1; min-width:55px; background:var(--snow); border:1px solid var(--border); border-radius:7px; padding:5px 7px; text-align:center; }
+.rp-snum { font-family:'Playfair Display',serif; font-size:1rem; font-weight:700; color:var(--blue); display:block; }
+.rp-slbl { font-size:0.57rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; }
+.rtags { display:flex; flex-wrap:wrap; gap:3px; }
+.rtag { display:inline-block; padding:2px 7px; border-radius:20px; font-size:0.64rem; font-weight:600; }
+.rp-empty { font-size:0.76rem; color:var(--muted); text-align:center; padding:12px 0; }
+.rp-clear { display:block; width:calc(100% - 26px); margin:0 13px 9px; padding:6px; border:1.5px solid var(--border); border-radius:6px; background:var(--snow); color:var(--muted); font-family:inherit; font-size:0.7rem; font-weight:600; cursor:pointer; transition:all 0.15s; flex-shrink:0; }
+.rp-clear:hover { border-color:var(--blue); color:var(--blue); }
+
+/* POPUP */
+.leaflet-popup-content-wrapper { background:var(--white)!important; border:1.5px solid var(--border)!important; border-radius:12px!important; box-shadow:0 6px 28px rgba(0,53,128,0.14)!important; padding:0!important; color:var(--ink)!important; }
+.leaflet-popup-tip { background:var(--white)!important; }
+.leaflet-popup-content { margin:0!important; width:auto!important; min-width:248px!important; }
+.pu-inner { overflow:hidden; border-radius:11px; }
+.pu-head { padding:11px 14px 8px; border-bottom:1px solid var(--border); border-left:4px solid var(--blue); }
+.pu-head strong { display:block; font-size:0.88rem; color:var(--ink); font-weight:600; }
+.pu-head span { font-size:0.7rem; color:var(--muted); }
+.pu-body { padding:8px 14px 12px; }
+.pu-row { display:flex; justify-content:space-between; font-size:0.74rem; padding:3px 0; border-bottom:1px solid rgba(200,217,238,0.45); }
+.pu-row:last-of-type { border-bottom:none; }
+.pu-row .l { color:var(--muted); } .pu-row .v { color:var(--ink); font-weight:500; }
+.pu-btn { display:block; width:100%; margin-top:8px; padding:6px; background:var(--blue-mist); border:1.5px solid var(--border); border-radius:6px; color:var(--blue); font-family:inherit; font-size:0.7rem; font-weight:600; cursor:pointer; text-align:center; transition:all 0.2s; }
+.pu-btn:hover { background:var(--blue); color:white; border-color:var(--blue); }
+
+/* MODAL */
+.modal-wrap { display:none; position:fixed; inset:0; z-index:9000; background:rgba(0,30,80,0.6); backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:20px; }
+.modal-wrap.open { display:flex; }
+.modal-box { background:var(--white); border:1px solid var(--border); border-radius:16px; width:100%; max-width:800px; max-height:90vh; overflow-y:auto; padding:26px; position:relative; box-shadow:0 12px 60px rgba(0,53,128,0.22); }
+.modal-close { position:absolute; top:13px; right:13px; background:var(--snow); border:1.5px solid var(--border); border-radius:6px; color:var(--muted); width:29px; height:29px; cursor:pointer; font-size:0.95rem; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+.modal-close:hover { background:var(--blue); color:white; border-color:var(--blue); }
+.modal-title { font-family:'Playfair Display',serif; font-size:1.3rem; font-weight:700; margin-bottom:3px; color:var(--blue); }
+.modal-sub { font-size:0.76rem; color:var(--muted); margin-bottom:16px; }
+.modal-grid { display:grid; grid-template-columns:1fr 1fr; gap:13px; }
+.mc-box { background:var(--snow); border:1px solid var(--border); border-radius:9px; padding:13px; }
+.mc-box.full { grid-column:1/-1; }
+.mc-box h4 { font-size:0.67rem; text-transform:uppercase; letter-spacing:0.8px; color:var(--muted); margin-bottom:9px; font-weight:600; }
+.mc-box canvas { max-height:185px; }
+
+/* Leaflet overrides */
+.leaflet-control-zoom a { background:var(--white)!important; color:var(--blue)!important; border-color:var(--border)!important; }
+.leaflet-control-zoom a:hover { background:var(--blue)!important; color:white!important; }
+.leaflet-control-attribution { background:rgba(255,255,255,0.75)!important; font-size:0.62rem!important; }
+
+@media(max-width:840px){
+  .dashboard{grid-template-columns:1fr;height:auto;}
+  .sidebar{height:360px;} #main-map{height:460px;}
+  .rp{width:210px;} .modal-grid{grid-template-columns:1fr;}
+  .header{padding:14px 18px;} .cat-tabs{padding:0 18px;}
+}
+
+/* ── LANG SWITCHER ── */
+.lang-sw{display:flex;gap:5px;flex-shrink:0;}
+.lang-btn{background:rgba(255,255,255,0.1);border:1.5px solid rgba(255,255,255,0.28);border-radius:7px;color:rgba(255,255,255,0.72);padding:4px 12px;font-family:inherit;font-size:0.72rem;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;letter-spacing:0.3px;}
+.lang-btn:hover{border-color:rgba(255,255,255,0.65);color:white;}
+.lang-btn.active{background:var(--gold);border-color:var(--gold);color:var(--ink);}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="hcross"></div>
+  <div class="header-left">
+    <span class="flag">🇫🇮</span>
+    <div class="header-title">
+      <h1>Transporte <span class="air" id="h1-air">Aéreo</span> &amp; <span class="sea" id="h1-sea">Marítimo</span> — Finlandia</h1>
+      <div class="header-sub" id="hdr-sub">Práctica 4 Transportes (Adaptación) por José Luis Salvador López · Datos 2025 · Fuentes: Finavia, Statistics Finland, Puerto de Helsinki</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;position:relative;z-index:2;">
+    <div class="lang-sw">
+      <button class="lang-btn active" onclick="applyLang('es')">🇪🇸 ES</button>
+      <button class="lang-btn"        onclick="applyLang('en')">🇬🇧 EN</button>
+      <button class="lang-btn"        onclick="applyLang('fi')">🇫🇮 FI</button>
+    </div>
+    <div class="header-stats">
+      <div class="hstat"><span class="hstat-num air">20,47M</span><span class="hstat-lbl" id="st-air">Pax Aéreo</span></div>
+      <div class="hstat"><span class="hstat-num sea">13,87M</span><span class="hstat-lbl" id="st-sea">Pax Marítimo</span></div>
+      <div class="hstat"><span class="hstat-num tot">34,34M</span><span class="hstat-lbl" id="st-tot">Total 2025</span></div>
+      <div class="hstat"><span class="hstat-num" style="color:white">20+13</span><span class="hstat-lbl" id="st-nodes">Aerop.+Puertos</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="cat-tabs">
+  <button class="cat-tab a-all" id="tab-all" onclick="setFilter('all')">✈️🚢 <span id="t-all">Todo</span></button>
+  <button class="cat-tab" id="tab-air" onclick="setFilter('air')">✈️ <span id="t-air">Transporte Aéreo</span></button>
+  <button class="cat-tab" id="tab-sea" onclick="setFilter('sea')">🚢 <span id="t-sea">Transporte Marítimo</span></button>
+</div>
+
+<div class="dashboard">
+  <div class="sidebar">
+    <div class="sb-scroll">
+      <div class="filter-row">
+        <button class="fb a-all" id="fb-all" onclick="setFilter('all')">✈️🚢 <span id="fb-t-all">Todo</span></button>
+        <button class="fb" id="fb-air" onclick="setFilter('air')">✈️ <span id="fb-t-air">Aéreo</span></button>
+        <button class="fb" id="fb-sea" onclick="setFilter('sea')">🚢 <span id="fb-t-sea">Marítimo</span></button>
+      </div>
+
+      <div id="leg-air-nodes">
+        <div class="leg-title" id="leg-air-title">✈️ Aeropuertos — Jerarquía</div>
+        <div class="leg-items">
+          <div class="leg-item"><svg width="14" height="14" viewBox="0 0 24 24" style="flex-shrink:0"><path fill="#8B0000" stroke="white" stroke-width="1.5" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2A1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1l3.5 1v-1.5L13 19v-5.5z"/></svg><span id="leg-air-hub">Hub Principal · Helsinki-Vantaa (HEL)</span></div>
+          <div class="leg-item"><svg width="12" height="12" viewBox="0 0 24 24" style="flex-shrink:0"><path fill="#C0392B" stroke="white" stroke-width="1.5" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2A1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1l3.5 1v-1.5L13 19v-5.5z"/></svg><span id="leg-air-lap">Hub Laponia · Rovaniemi (RVN)</span></div>
+          <div class="leg-item"><svg width="10" height="10" viewBox="0 0 24 24" style="flex-shrink:0"><path fill="#E07B3A" stroke="white" stroke-width="1.5" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2A1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1l3.5 1v-1.5L13 19v-5.5z"/></svg><span id="leg-air-reg">Aeropuerto Regional</span></div>
+          <div class="leg-item"><svg width="9" height="9" viewBox="0 0 24 24" style="flex-shrink:0"><path fill="#F4B860" stroke="white" stroke-width="1.5" d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2A1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1l3.5 1v-1.5L13 19v-5.5z"/></svg><span id="leg-air-mil">Civil / Militar</span></div>
+        </div>
+      </div>
+      <div id="leg-air-routes" style="display:none;">
+        <div class="leg-title" id="leg-air-routes-title">✈️ Rutas aéreas activas</div>
+        <div class="leg-items">
+          <div class="leg-item"><div class="ldash" style="border-color:#003580"></div><span id="leg-r-dom">Doméstica</span></div>
+          <div class="leg-item"><div class="lline" style="background:#C8372A"></div><span id="leg-r-eur">Europea</span></div>
+          <div class="leg-item"><div class="lline" style="background:#7C3AED"></div><span id="leg-r-int">Intercontinental</span></div>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div id="leg-sea-nodes">
+        <div class="leg-title" id="leg-sea-title">🚢 Puertos — Jerarquía</div>
+        <div class="leg-items">
+          <div class="leg-item"><svg width="18" height="18" viewBox="0 0 64 64" style="flex-shrink:0"><path fill="#002855" stroke="white" stroke-width="2" stroke-linejoin="round" d="M8 38 L10 50 Q32 58 54 50 L56 38 Z"/><rect fill="#002855" stroke="white" stroke-width="1.8" x="18" y="26" width="28" height="13" rx="2"/><rect fill="#002855" stroke="white" stroke-width="1.6" x="26" y="16" width="16" height="11" rx="2"/><rect fill="#002855" stroke="white" stroke-width="1.5" x="33" y="9" width="5" height="8" rx="1.5"/><line x1="18" y1="32" x2="8" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><line x1="46" y1="32" x2="56" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="31" r="2" fill="white" opacity="0.6"/><circle cx="40" cy="31" r="2" fill="white" opacity="0.6"/></svg><span id="leg-sea-hub">Hub Principal · Helsinki</span></div>
+          <div class="leg-item"><svg width="15" height="15" viewBox="0 0 64 64" style="flex-shrink:0"><path fill="#005EB8" stroke="white" stroke-width="2" stroke-linejoin="round" d="M8 38 L10 50 Q32 58 54 50 L56 38 Z"/><rect fill="#005EB8" stroke="white" stroke-width="1.8" x="18" y="26" width="28" height="13" rx="2"/><rect fill="#005EB8" stroke="white" stroke-width="1.6" x="26" y="16" width="16" height="11" rx="2"/><rect fill="#005EB8" stroke="white" stroke-width="1.5" x="33" y="9" width="5" height="8" rx="1.5"/><line x1="18" y1="32" x2="8" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><line x1="46" y1="32" x2="56" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="31" r="2" fill="white" opacity="0.6"/><circle cx="40" cy="31" r="2" fill="white" opacity="0.6"/></svg><span id="leg-sea-port">Puerto de Escala (Nv. 2)</span></div>
+          <div class="leg-item"><svg width="12" height="12" viewBox="0 0 64 64" style="flex-shrink:0"><path fill="#2E86AB" stroke="white" stroke-width="2" stroke-linejoin="round" d="M8 38 L10 50 Q32 58 54 50 L56 38 Z"/><rect fill="#2E86AB" stroke="white" stroke-width="1.8" x="18" y="26" width="28" height="13" rx="2"/><rect fill="#2E86AB" stroke="white" stroke-width="1.6" x="26" y="16" width="16" height="11" rx="2"/><rect fill="#2E86AB" stroke="white" stroke-width="1.5" x="33" y="9" width="5" height="8" rx="1.5"/><line x1="18" y1="32" x2="8" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><line x1="46" y1="32" x2="56" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="31" r="2" fill="white" opacity="0.6"/><circle cx="40" cy="31" r="2" fill="white" opacity="0.6"/></svg><span id="leg-sea-aland">Ferry Åland (Nv. 3)</span></div>
+          <div class="leg-item"><svg width="10" height="10" viewBox="0 0 64 64" style="flex-shrink:0"><path fill="#3DAA78" stroke="white" stroke-width="2" stroke-linejoin="round" d="M8 38 L10 50 Q32 58 54 50 L56 38 Z"/><rect fill="#3DAA78" stroke="white" stroke-width="1.8" x="18" y="26" width="28" height="13" rx="2"/><rect fill="#3DAA78" stroke="white" stroke-width="1.6" x="26" y="16" width="16" height="11" rx="2"/><rect fill="#3DAA78" stroke="white" stroke-width="1.5" x="33" y="9" width="5" height="8" rx="1.5"/><line x1="18" y1="32" x2="8" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><line x1="46" y1="32" x2="56" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="31" r="2" fill="white" opacity="0.6"/><circle cx="40" cy="31" r="2" fill="white" opacity="0.6"/></svg><span id="leg-sea-ferry">Ferry Regional (Nv. 4)</span></div>
+          <div class="leg-item"><svg width="9" height="9" viewBox="0 0 64 64" style="flex-shrink:0"><path fill="#6BCB77" stroke="white" stroke-width="2" stroke-linejoin="round" d="M8 38 L10 50 Q32 58 54 50 L56 38 Z"/><rect fill="#6BCB77" stroke="white" stroke-width="1.8" x="18" y="26" width="28" height="13" rx="2"/><rect fill="#6BCB77" stroke="white" stroke-width="1.6" x="26" y="16" width="16" height="11" rx="2"/><rect fill="#6BCB77" stroke="white" stroke-width="1.5" x="33" y="9" width="5" height="8" rx="1.5"/><line x1="18" y1="32" x2="8" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><line x1="46" y1="32" x2="56" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="31" r="2" fill="white" opacity="0.6"/><circle cx="40" cy="31" r="2" fill="white" opacity="0.6"/></svg><span id="leg-sea-north">Puerto Norte (Nv. 4)</span></div>
+        </div>
+      </div>
+      <div id="leg-sea-routes" style="display:none;">
+        <div class="leg-title" id="leg-sea-routes-title">🚢 Rutas marítimas activas</div>
+        <div class="leg-items">
+          <div class="leg-item"><div class="lline" style="background:#005EB8"></div><span id="leg-r-ferry">Ferry regular</span></div>
+          <div class="leg-item"><div class="ldash" style="border-color:#C8372A"></div><span id="leg-r-cruise">Crucero internacional</span></div>
+        </div>
+      </div>
+      <div class="sep"></div>
+
+      <div class="chart-mini"><h4 id="mini-air-h">✈️ Distribución pax aéreo 2025</h4><canvas id="miniAir"></canvas></div>
+      <div class="chart-mini"><h4 id="mini-sea-h">🚢 Distribución pax marítimo 2025</h4><canvas id="miniSea"></canvas></div>
+      <div class="chart-mini"><h4 id="mini-comp-h">📊 Aéreo vs Marítimo total</h4><canvas id="miniComp"></canvas></div>
+    </div>
+    <div class="info-panel">
+      <div class="ip-title" id="ip-title">Selecciona un nodo en el mapa</div>
+      <div class="ip-sub" id="ip-sub">Haz clic en aeropuerto o puerto para datos detallados</div>
+      <div class="ip-rows" id="ip-rows"></div>
+    </div>
+  </div>
+
+  <div class="map-area">
+    <div id="main-map"></div>
+    <div class="rp">
+      <div class="rp-head">
+        <h3 id="rp-title">🗺️ Rutas interactivas</h3>
+        <select class="rp-sel" id="nodeSelect" onchange="onNodeSel()">
+          <option value="" id="rp-placeholder">— Aeropuerto o puerto —</option>
+          <optgroup label="✈️ Aeropuertos" id="optAir"></optgroup>
+          <optgroup label="🚢 Puertos" id="optSea"></optgroup>
+        </select>
+      </div>
+      <div class="rp-filt">
+        <button class="rf ra active" id="rf-a" onclick="setRF('all')"><span id="rf-t-all">Todo</span></button>
+        <button class="rf rd" id="rf-d" onclick="setRF('dom')">🏠 <span id="rf-t-dom">Dom.</span></button>
+        <button class="rf ri" id="rf-i" onclick="setRF('int')">🌍 <span id="rf-t-int">Intl.</span></button>
+        <button class="rf rc" id="rf-c" onclick="setRF('cru')">🚢 <span id="rf-t-cru">Cru.</span></button>
+      </div>
+      <div class="rp-body">
+        <div class="rp-empty" id="rp-empty">Selecciona un nodo para ver sus rutas.</div>
+        <div class="rp-stats" id="rp-stats" style="display:none"></div>
+        <div class="rtags" id="rp-tags"></div>
+      </div>
+      <button class="rp-clear" id="rp-clear" onclick="clearAllRoutes()">✕ Limpiar rutas</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-wrap" id="modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="m-title"></div>
+    <div class="modal-sub" id="m-sub"></div>
+    <div class="modal-grid" id="m-grid"></div>
+  </div>
+</div>
+
+<script>
+// ── PALETA ──────────────────────────────────
+const BLU='#003580',BLU2='#005EB8',BLU3='#4A90D9',BLU4='#7AB3E0',BLU5='#A8CCEE',BLU6='#D6E8F7';
+const GOLD='#C8A84B',GOLDD='#EDD98A',SNOW='#F4F8FC',INK='#0A1628',MUT='#5A6A7E';
+Chart.defaults.font.family="'Source Sans 3',sans-serif"; Chart.defaults.color=MUT;
+
+// ── AEROPUERTOS ──────────────────────────────
+const airports=[
+  {id:'HEL',name:'Helsinki-Vantaa Airport',region:'Uusimaa',lat:60.3172,lng:24.9633,pax:17080880,pct:83.45,routes:131,dep:50925,arr:49400,cat:'hub',type:'Civil'},
+  {id:'RVN',name:'Rovaniemi Airport',region:'Laponia',lat:66.5648,lng:25.8304,pax:1123569,pct:5.49,routes:39,dep:1087,arr:1064,cat:'lapland',type:'Civil/Militar'},
+  {id:'OUL',name:'Oulu Airport',region:'N. Ostrobothnia',lat:64.9301,lng:25.3546,pax:547743,pct:2.68,routes:2,dep:1945,arr:1898,cat:'regional',type:'Civil'},
+  {id:'KTT',name:'Kittilä Airport',region:'Laponia',lat:67.7010,lng:24.8468,pax:447922,pct:2.19,routes:19,dep:1087,arr:1050,cat:'lapland',type:'Civil'},
+  {id:'TKU',name:'Turku Airport',region:'SW Finland',lat:60.5141,lng:22.2628,pax:279791,pct:1.37,routes:7,dep:1401,arr:1375,cat:'regional',type:'Civil'},
+  {id:'IVL',name:'Ivalo Airport',region:'Laponia',lat:68.6073,lng:27.4053,pax:249890,pct:1.22,routes:12,dep:997,arr:970,cat:'lapland',type:'Civil'},
+  {id:'KUO',name:'Kuopio Airport',region:'Pohjois-Savo',lat:63.0071,lng:27.7978,pax:144514,pct:0.71,routes:1,dep:1235,arr:1210,cat:'military',type:'Civil/Militar'},
+  {id:'TMP',name:'Tampere-Pirkkala Airport',region:'Pirkanmaa',lat:61.4141,lng:23.6044,pax:140238,pct:0.69,routes:2,dep:548,arr:535,cat:'military',type:'Civil/Militar'},
+  {id:'KAO',name:'Kuusamo Airport',region:'N. Ostrobothnia',lat:65.9876,lng:29.2394,pax:130084,pct:0.64,routes:7,dep:566,arr:548,cat:'regional',type:'Civil'},
+  {id:'KAJ',name:'Kajaani Airport',region:'Kainuu',lat:64.2855,lng:27.6924,pax:43363,pct:0.21,routes:2,dep:427,arr:416,cat:'regional',type:'Civil'},
+  {id:'MHQ',name:'Mariehamn Airport',region:'Åland',lat:60.1222,lng:19.8982,pax:42308,pct:0.21,routes:3,dep:691,arr:675,cat:'regional',type:'Civil'},
+  {id:'ENF',name:'Enontekiö Airport',region:'Laponia',lat:68.3626,lng:23.4243,pax:41977,pct:0.21,routes:0,dep:0,arr:0,cat:'lapland',type:'Civil'},
+  {id:'JOE',name:'Joensuu Airport',region:'N. Karelia',lat:62.6629,lng:29.6075,pax:41487,pct:0.20,routes:1,dep:539,arr:526,cat:'regional',type:'Civil'},
+  {id:'KEM',name:'Kemi-Tornio Airport',region:'Laponia',lat:65.7787,lng:24.5822,pax:34829,pct:0.17,routes:1,dep:471,arr:460,cat:'lapland',type:'Civil'},
+  {id:'KOK',name:'Kokkola-Pietarsaari Airport',region:'Ostrobothnia',lat:63.7212,lng:23.1431,pax:32306,pct:0.16,routes:1,dep:532,arr:519,cat:'regional',type:'Civil'},
+  {id:'JYV',name:'Jyväskylä Airport',region:'Central Finland',lat:62.3995,lng:25.6783,pax:28331,pct:0.14,routes:1,dep:439,arr:428,cat:'military',type:'Civil/Militar'},
+  {id:'LPP',name:'Lappeenranta Airport',region:'S. Karelia',lat:61.0446,lng:28.1444,pax:21367,pct:0.10,routes:0,dep:0,arr:0,cat:'regional',type:'Civil'},
+  {id:'VAA',name:'Vaasa Airport',region:'Ostrobothnia',lat:63.0507,lng:21.7622,pax:16361,pct:0.08,routes:3,dep:1960,arr:1912,cat:'regional',type:'Civil'},
+  {id:'POR',name:'Pori Airport',region:'Satakunta',lat:61.4617,lng:21.7999,pax:12912,pct:0.06,routes:1,dep:54,arr:52,cat:'regional',type:'Civil'},
+  {id:'SVL',name:'Savonlinna Airport',region:'Etelä-Savo',lat:61.9431,lng:28.9451,pax:6805,pct:0.03,routes:1,dep:30,arr:29,cat:'regional',type:'Civil'},
+];
+const airCol={hub:'#8B0000',lapland:'#C0392B',regional:'#E07B3A',military:'#F4B860'};
+const airLbl={hub:'Hub Principal',lapland:'Hub Laponia',regional:'Regional',military:'Civil/Militar'};
+const airBdg={hub:'bha',lapland:'bla',regional:'brg',military:'bml'};
+
+// ── PUERTOS ──────────────────────────────────
+const ports=[
+  {id:'HEL',name:'Puerto de Helsinki',region:'Uusimaa',lat:60.155,lng:24.952,pax:9760016,sal:4864115,lle:4895901,pct:70.4,type:'hub',label:'Hub Principal — Nivel 1'},
+  {id:'TKU',name:'Puerto de Turku',region:'Finlandia Propia',lat:60.437,lng:22.229,pax:1738125,sal:859912,lle:878213,pct:12.5,type:'escala',label:'Puerto de Escala — Nivel 2'},
+  {id:'ECK',name:'Puerto de Eckerö',region:'Åland',lat:60.218,lng:19.553,pax:1058994,sal:526303,lle:532691,pct:7.6,type:'aland',label:'Ferry Åland — Nivel 3'},
+  {id:'MHQ',name:'Maarianhamina',region:'Åland',lat:60.097,lng:19.936,pax:666845,sal:331859,lle:333825,pct:4.8,type:'aland',label:'Ferry Åland — Nivel 3'},
+  {id:'NTL',name:'Puerto de Naantali',region:'Finlandia Propia',lat:60.469,lng:22.023,pax:344105,sal:156254,lle:187851,pct:2.5,type:'escala',label:'Escala Menor — Nivel 3'},
+  {id:'VAA',name:'Puerto de Vaasa',region:'Ostrobotnia',lat:63.096,lng:21.614,pax:259280,sal:129999,lle:129281,pct:1.9,type:'ferry',label:'Ferry Regional — Nivel 4'},
+  {id:'LNS',name:'Puerto de Långnäs',region:'Åland',lat:60.117,lng:20.295,pax:30153,sal:15654,lle:14499,pct:0.22,type:'aland',label:'Escala Åland — Nivel 4'},
+  {id:'KEM',name:'Puerto de Kemi',region:'Laponia',lat:65.733,lng:24.566,pax:6527,sal:794,lle:5733,pct:0.05,type:'norte',label:'Puerto Regional — Nivel 4'},
+  {id:'OUL',name:'Puerto de Oulu',region:'Ostrobotnia del Norte',lat:65.010,lng:25.452,pax:5181,sal:4671,lle:510,pct:0.04,type:'norte',label:'Puerto Regional — Nivel 4'},
+  {id:'HKT',name:'Puerto HaminaKotka',region:'Kymenlaakso',lat:60.463,lng:26.945,pax:1425,sal:1317,lle:108,pct:0.01,type:'escala',label:'Escala Menor — Nivel 4'},
+  {id:'RAU',name:'Puerto de Rauma',region:'Satakunta',lat:61.128,lng:21.502,pax:1027,sal:513,lle:514,pct:0.01,type:'ferry',label:'Puerto Menor — Nivel 4'},
+  {id:'HAN',name:'Puerto de Hanko',region:'Uusimaa',lat:59.825,lng:22.965,pax:1021,sal:443,lle:578,pct:0.01,type:'escala',label:'Puerto Menor — Nivel 4'},
+  {id:'PIE',name:'Puerto de Pietarsaari',region:'Ostrobotnia',lat:63.677,lng:22.700,pax:2,sal:2,lle:0,pct:0.0,type:'norte',label:'Escala Puntual — Nivel 4'},
+];
+const seaCol={hub:'#002855',escala:'#005EB8',aland:'#2E86AB',ferry:'#3DAA78',norte:'#6BCB77'};
+const seaBdg={hub:'bhs',escala:'bsr',aland:'bal',ferry:'bml',norte:'bml'};
+
+// ── COORDENADAS ──────────────────────────────
+const DC={
+  HEL:[60.3172,24.9633],RVN:[66.5648,25.8304],OUL:[64.9301,25.3546],KTT:[67.7010,24.8468],
+  TKU:[60.5141,22.2628],IVL:[68.6073,27.4053],KUO:[63.0071,27.7978],TMP:[61.4141,23.6044],
+  KAO:[65.9876,29.2394],KAJ:[64.2855,27.6924],MHQ:[60.1222,19.8982],ENF:[68.3626,23.4243],
+  JOE:[62.6629,29.6075],KEM:[65.7787,24.5822],KOK:[63.7212,23.1431],JYV:[62.3995,25.6783],
+  LPP:[61.0446,28.1444],VAA:[63.0507,21.7622],POR:[61.4617,21.7999],SVL:[61.9431,28.9451],
+  ARN:[59.6519,17.9186],TLL:[59.4133,24.8328],CPH:[55.6181,12.6561],AMS:[52.3086,4.7639],
+  LHR:[51.4775,-0.4614],LGW:[51.1537,-0.1821],STN:[51.885,0.235],CDG:[49.0097,2.5479],
+  FRA:[50.0379,8.5622],MUC:[48.3537,11.775],VIE:[48.1103,16.5697],ZRH:[47.4647,8.5492],
+  BCN:[41.2971,2.0785],MAD:[40.4936,-3.5668],FCO:[41.8003,12.2389],MXP:[45.6306,8.7231],
+  WAW:[52.1657,20.9671],PRG:[50.1008,14.26],BUD:[47.4369,19.2556],ATH:[37.9364,23.9445],
+  IST:[41.2608,28.7418],SAW:[40.8986,29.3092],OSL:[60.1939,11.1004],BGO:[60.2934,5.2181],
+  GOT:[57.6628,12.2798],RIX:[56.9236,23.9711],VNO:[54.6341,25.2858],BRU:[50.9014,4.4844],
+  DUB:[53.4213,-6.2701],EDI:[55.95,-3.3725],MAN:[53.3537,-2.275],BHX:[52.4539,-1.748],
+  GVA:[46.238,6.1089],DUS:[51.2895,6.7668],HAM:[53.6303,9.9882],BER:[52.3667,13.5033],
+  KEF:[63.985,-22.6056],SOF:[42.6967,23.4114],BEG:[44.8184,20.3091],SKG:[40.5197,22.9709],
+  TBS:[41.6692,44.9547],LCA:[34.8751,33.6269],PMI:[39.5517,2.7388],TFS:[28.0445,-16.5725],
+  ACE:[28.9455,-13.6052],AGP:[36.6749,-4.4991],ALC:[38.2822,-0.5582],FAO:[37.0144,-7.9659],
+  IBZ:[38.8729,1.3731],HER:[35.3397,25.1803],RHO:[36.4054,28.0862],ZTH:[37.7509,20.8843],
+  AYT:[36.8988,30.7992],DLM:[36.7133,28.7925],HRG:[27.1783,33.7994],
+  JFK:[40.6413,-73.7781],EWR:[40.6895,-74.1745],ORD:[41.9742,-87.9073],LAX:[33.9425,-118.408],
+  MIA:[25.7959,-80.287],BOS:[42.3656,-71.0096],PHL:[39.8719,-75.2411],
+  YYZ:[43.6777,-79.6248],YUL:[45.4706,-73.7408],YVR:[49.1967,-123.181],
+  GRU:[-23.4356,-46.4731],MEX:[19.4361,-99.0719],
+  NRT:[35.7647,140.3864],HND:[35.5494,139.78],ICN:[37.4602,126.441],PEK:[40.0799,116.603],
+  PVG:[31.1443,121.808],HKG:[22.308,113.9185],SIN:[1.3644,103.9915],BKK:[13.69,100.7501],
+  DEL:[28.5665,77.1031],BOM:[19.0896,72.8656],DXB:[25.2532,55.3657],DOH:[25.2609,51.6138],
+  TLV:[31.9965,34.8854],NBO:[1.3192,36.9275],JNB:[-26.1392,28.246],SYD:[-33.9461,151.177],
+  // Marítimos
+  TRV:[53.908,10.714],UME:[63.826,20.258],SUN:[63.178,17.940],HRN:[65.840,21.069],
+  STO:[59.334,18.063],KIE:[54.322,10.135],SOU:[50.904,-1.404],GDY:[54.352,18.646],
+  RIG:[56.946,24.105],TLN:[59.437,24.753],VIS:[57.637,18.294],AAR:[56.152,10.203],
+  ROC:[57.713,11.998],
+  ECK_INT:[60.218,19.553],LNS_INT:[60.117,20.295],MHQ_INT:[60.097,19.936],
+};
+
+// ── RUTAS AÉREAS ─────────────────────────────
+const AR={
+  HEL:{dom:['RVN','OUL','KTT','TKU','IVL','KUO','TMP','KAO','KAJ','VAA','JYV','JOE','KEM','KOK','MHQ','ENF','LPP','POR','SVL'],
+       eur:['ARN','TLL','CPH','AMS','LHR','LGW','STN','CDG','FRA','MUC','VIE','ZRH','BCN','MAD','FCO','MXP','WAW','PRG','BUD','ATH','IST','SAW','OSL','RIX','VNO','BRU','DUB','EDI','MAN','BHX','GVA','DUS','HAM','BER','GOT','BGO','KEF','SOF','BEG','SKG','TBS','LCA','PMI','TFS','ACE','AGP','ALC','FAO','IBZ','HER','RHO','ZTH','AYT','DLM','HRG'],
+       int:['JFK','EWR','ORD','LAX','MIA','BOS','PHL','YYZ','YUL','YVR','GRU','MEX','NRT','HND','ICN','PEK','PVG','HKG','SIN','BKK','DEL','BOM','DXB','DOH','TLV','NBO','JNB','SYD']},
+  RVN:{dom:['HEL'],eur:['ARN','TLL','CPH','AMS','LHR','LGW','STN','MAN','BHX','CDG','FRA','MUC','VIE','ZRH','BCN','PMI','AGP','ALC','DUS','HAM','BER','WAW','OSL','GOT','BRU','KEF','MXP','EDI','GVA','ATH','PRG','TFS','ACE'],int:[]},
+  OUL:{dom:['HEL','RVN'],eur:[],int:[]},
+  KTT:{dom:['HEL'],eur:['ARN','LHR','LGW','STN','MAN','BHX','AMS','CDG','FRA','MUC','ZRH','VIE','BRU','DUB','HAM','BER','BCN','PMI','TFS','OSL','GOT','WAW','GVA','EDI','DUS','AGP','ALC'],int:[]},
+  TKU:{dom:['HEL'],eur:['ARN','TLL','AMS','STN','DUS','BER','BCN'],int:[]},
+  IVL:{dom:['HEL','OUL','KTT','RVN','KEM','ENF','KAO','KAJ','VAA','JYV','TMP','KUO'],eur:['LHR','STN','MAN'],int:[]},
+  KUO:{dom:['HEL'],eur:[],int:[]}, TMP:{dom:['HEL','RVN'],eur:[],int:[]},
+  KAO:{dom:['HEL','RVN'],eur:['ARN','LHR','STN','AMS','BER','ZRH','FRA'],int:[]},
+  KAJ:{dom:['HEL','OUL'],eur:[],int:[]}, MHQ:{dom:['HEL','TKU'],eur:['ARN'],int:[]},
+  ENF:{dom:['HEL'],eur:[],int:[]}, JOE:{dom:['HEL'],eur:[],int:[]},
+  KEM:{dom:['HEL'],eur:[],int:[]}, KOK:{dom:['HEL'],eur:[],int:[]},
+  JYV:{dom:['HEL'],eur:[],int:[]}, LPP:{dom:['HEL'],eur:[],int:[]},
+  VAA:{dom:['HEL'],eur:['ARN','AMS'],int:[]},
+  POR:{dom:['HEL'],eur:[],int:[]}, SVL:{dom:['HEL'],eur:[],int:[]},
+};
+
+// ── RUTAS MARÍTIMAS ──────────────────────────
+const SR={
+  HEL:{
+    fer:[{d:'TLL',n:'Tallin, Estonia',i:'7.542.079 pax/año · Tallink Silja / Viking Line / Eckerö Line · Hasta 10 salidas diarias · 2,5h'},
+         {d:'ARN',n:'Estocolmo, Suecia',i:'5.786.228 pax/año (corredor Suecia) · Tallink Silja / Viking Line · Nocturno diario · 17h'},
+         {d:'TRV',n:'Travemünde, Alemania',i:'166.234 pax/año · Finnlines · 3–4 veces/semana · 28h'},
+         {d:'MHQ_INT',n:'Maarianhamina, Åland (escala)',i:'Escala en rutas Estocolmo · Viking Line / Tallink Silja · Diario'}],
+    cru:[{d:'CPH',n:'Copenhague — homeport principal',i:'Incl. en 361.697 pax cruceros · MSC, Costa, Celebrity · Temporada abr–oct'},
+         {d:'STO',n:'Estocolmo — homeport secundario',i:'Incl. en 361.697 pax cruceros · AIDA, P&O, Cunard · Temporada abr–oct'},
+         {d:'KIE',n:'Kiel / Hamburgo — homeport',i:'Itinerarios bálticos · AIDA, TUI, Costa'},
+         {d:'RIG',n:'Riga, Letonia — escala báltica',i:'12.534 pax corredor Letonia 2025 · Cruceros bálticos · Estacional'},
+         {d:'TLN',n:'Tallin — escala crucero',i:'Escala en itinerarios bálticos · Múltiples operadores'},
+         {d:'VIS',n:'Visby, Gotland — escala báltica',i:'Itinerarios bálticos post-2022 · Estacional verano'}]},
+  TKU:{
+    fer:[{d:'ARN',n:'Estocolmo vía Åland',i:'5.786.228 pax/año corredor Suecia · Viking Line / Tallink Silja · Diario · 11h'},
+         {d:'MHQ_INT',n:'Maarianhamina, Åland (escala)',i:'Escala obligada Turku–Estocolmo · Viking Line / Tallink Silja'},
+         {d:'ECK_INT',n:'Eckerö, Åland (escala)',i:'Escala en ruta Turku–Estocolmo · Viking Line · Diario'}],
+    cru:[{d:'CPH',n:'Copenhague — homeport',i:'Escalas ocasionales · Cruceros medianos · Estacional'},
+         {d:'STO',n:'Estocolmo — homeport',i:'Escalas ocasionales · Estacional'},
+         {d:'HAM',n:'Hamburgo — homeport',i:'Escalas ocasionales · AIDA / TUI · Estacional'}]},
+  ECK:{
+    fer:[{d:'ARN',n:'Estocolmo / Grisslehamn, Suecia',i:'1.058.994 pax/año · Eckerö Linjen · Diario · 2h (ruta más corta FI–SE)'}],
+    cru:[{d:'CPH',n:'Copenhague — escala crucero',i:'Escalas ocasionales · Cruceros archipiélago · Estacional'},
+         {d:'STO',n:'Estocolmo — escala crucero',i:'Escalas ocasionales · Cruceros bálticos · Estacional'}]},
+  MHQ:{
+    fer:[{d:'TKU',n:'Turku, Finlandia (escala)',i:'Parte de 666.845 pax/año · Viking Line / Tallink Silja · Diario'},
+         {d:'ARN',n:'Estocolmo, Suecia (escala)',i:'Parte de 666.845 pax/año · Viking Line / Tallink Silja · Diario'},
+         {d:'LNS_INT',n:'Långnäs, Åland — conexión interna',i:'Tráfico interno Åland · Viking Line · Diario'}],
+    cru:[{d:'CPH',n:'Copenhague — escala crucero',i:'Escalas estacionales · Cruceros lujo archipiélago báltico'},
+         {d:'STO',n:'Estocolmo — escala crucero',i:'Escalas estacionales · Cruceros bálticos'}]},
+  NTL:{
+    fer:[{d:'ARN',n:'Estocolmo vía Åland',i:'344.105 pax/año · Viking Line / Tallink Silja · Diario'},
+         {d:'LNS_INT',n:'Långnäs, Åland (escala)',i:'Escala en rutas a Estocolmo · Viking Line · Diario'}],
+    cru:[{d:'CPH',n:'Copenhague — escala ocasional',i:'Cruceros de pequeño calado · Estacional'}]},
+  VAA:{
+    fer:[{d:'UME',n:'Umeå, Suecia (Golfo de Botnia)',i:'259.280 pax/año · Wasaline (NLC Ferry) · Diario · 4h'}],
+    cru:[{d:'STO',n:'Estocolmo — itinerarios nórdicos',i:'Escalas ocasionales en verano · Cruceros nórdicos'},
+         {d:'OSL',n:'Oslo, Noruega — itinerario nórdico',i:'Escalas ocasionales · Cruceros nórdicos'}]},
+  LNS:{
+    fer:[{d:'TKU',n:'Turku — escala hacia Finlandia',i:'30.153 pax/año · Viking Line · Diario (escala en ruta)'},
+         {d:'ARN',n:'Estocolmo — escala hacia Suecia',i:'30.153 pax/año · Viking Line · Diario (escala en ruta)'}],
+    cru:[]},
+  KEM:{
+    fer:[{d:'SUN',n:'Sundsvall / norte Suecia',i:'6.527 pax/año · Servicio regional nórdico · Ocasional estival'}],
+    cru:[{d:'OSL',n:'Oslo — itinerario ártico nórdico',i:'Cruceros de expedición ártica · Hurtigruten · Estacional'},
+         {d:'CPH',n:'Copenhague — ruta ártica báltica',i:'Escalas puntuales en verano · Cruceros árticos'}]},
+  OUL:{
+    fer:[{d:'HRN',n:'Härnösand / norte Suecia',i:'5.181 pax/año · Servicio regional · Ocasional estival'}],
+    cru:[{d:'CPH',n:'Copenhague — ruta báltica ártica',i:'Escalas estacionales · Cruceros árticos/bálticos'},
+         {d:'STO',n:'Estocolmo — ruta nórdica',i:'Escalas estacionales · Cruceros nórdicos'},
+         {d:'OSL',n:'Oslo, Noruega — ruta nórdica',i:'Escalas estacionales · Itinerarios nórdicos'}]},
+  HKT:{
+    fer:[],
+    cru:[{d:'TLL',n:'Tallin, Estonia — escala próxima',i:'1.425 pax/año · Itinerarios bálticos · Estacional'},
+         {d:'RIG',n:'Riga, Letonia — escala báltica',i:'Parte corredor Letonia 12.534 pax · Cruceros bálticos'},
+         {d:'CPH',n:'Copenhague — homeport cruceros',i:'Escalas estacionales · Cruceros bálticos'},
+         {d:'GDY',n:'Gdańsk/Gdynia, Polonia',i:'Parte corredor Polonia 2.757 pax · Cruceros bálticos multiescala'}]},
+  RAU:{
+    fer:[{d:'ARN',n:'Estocolmo — ruta ocasional',i:'1.027 pax/año · Servicio puntual SW finlandés · Ocasional'}],
+    cru:[{d:'STO',n:'Estocolmo — escala crucero',i:'Cruceros UNESCO (casco histórico) · Pequeño calado · Verano'},
+         {d:'TKU',n:'Turku — conexión costera SW',i:'Cruceros costeros · Estacional'}]},
+  HAN:{
+    fer:[{d:'TLL',n:'Tallin, Estonia — escala sur',i:'1.021 pax/año · Conexiones menores Estonia · Ocasional'}],
+    cru:[{d:'STO',n:'Estocolmo — itinerario archipiélago',i:'Cruceros de archipiélago / vela · Estacional'},
+         {d:'TLL',n:'Tallin, Estonia — puente báltico',i:'Cruceros cortos bálticos · Estacional'},
+         {d:'CPH',n:'Copenhague — ruta báltica occidental',i:'Cruceros bálticos · Estacional'}]},
+  PIE:{
+    fer:[{d:'UME',n:'Umeå / norte Suecia (potencial)',i:'2 pax en 2025 — tráfico residual · Sin servicio regular'}],
+    cru:[{d:'OSL',n:'Oslo — itinerario nórdico potencial',i:'Sin cruceros registrados en 2025 · Potencial futuro'}]},
+};
+
+// ══════════════════════════════════════════════
+// MAPA
+// ══════════════════════════════════════════════
+const map=L.map('main-map',{center:[63.5,24.5],zoom:5,scrollWheelZoom:true});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
+  attribution:'© <a href="https://www.openstreetmap.org">OpenStreetMap</a> © <a href="https://carto.com">CARTO</a>',
+  subdomains:'abcd',maxZoom:19
+}).addTo(map);
+
+const airLyr=L.layerGroup(),seaLyr=L.layerGroup();
+
+// Size: radius-equivalent pixel size for icons (diameter = 2*r)
+function airS(p){const lo=Math.log(6000),hi=Math.log(17080880),t=(Math.log(p)-lo)/(hi-lo);return Math.round(12+t*52);}
+function seaS(p){if(p<5)return 10;const lo=Math.log(5),hi=Math.log(9760016),t=(Math.log(p)-lo)/(hi-lo);return Math.round(10+t*50);}
+
+// SVG plane icon (✈ shape, pointing up-right like a real plane symbol)
+function makePlaneIcon(size, color){
+  const s=size;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 24 24">
+    <filter id="sh"><feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="rgba(0,0,0,0.35)"/></filter>
+    <g filter="url(#sh)">
+      <path fill="${color}" stroke="white" stroke-width="1.2" stroke-linejoin="round"
+        d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2A1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1l3.5 1v-1.5L13 19v-5.5z"/>
+    </g>
+  </svg>`;
+  return L.divIcon({
+    html: svg,
+    className: '',
+    iconSize: [s, s],
+    iconAnchor: [s/2, s/2],
+    popupAnchor: [0, -s/2]
+  });
+}
+
+// SVG ship/ferry icon
+function makeAnchorIcon(size, color){
+  const s=size;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 64 64">
+    <filter id="shp"><feDropShadow dx="0" dy="1.5" stdDeviation="1.8" flood-color="rgba(0,0,0,0.38)"/></filter>
+    <g filter="url(#shp)">
+      <path fill="${color}" stroke="white" stroke-width="2" stroke-linejoin="round" d="M8 38 L10 50 Q32 58 54 50 L56 38 Z"/>
+      <rect fill="${color}" stroke="white" stroke-width="1.8" x="18" y="26" width="28" height="13" rx="2"/>
+      <rect fill="${color}" stroke="white" stroke-width="1.6" x="26" y="16" width="16" height="11" rx="2"/>
+      <rect fill="${color}" stroke="white" stroke-width="1.5" x="33" y="9" width="5" height="8" rx="1.5"/>
+      <line x1="18" y1="32" x2="8" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="46" y1="32" x2="56" y2="38" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="24" cy="31" r="2" fill="white" opacity="0.6"/>
+      <circle cx="40" cy="31" r="2" fill="white" opacity="0.6"/>
+    </g>
+  </svg>`;
+  return L.divIcon({
+    html: svg,
+    className: '',
+    iconSize: [s, s],
+    iconAnchor: [s/2, s/2],
+    popupAnchor: [0, -s/2]
+  });
+}
+
+// Store markers for hover effect via DOM
+airports.forEach(ap=>{
+  const s=airS(ap.pax);
+  const icon=makePlaneIcon(s, airCol[ap.cat]);
+  const m=L.marker([ap.lat,ap.lng],{icon});
+  m.bindPopup(puAir(ap),{maxWidth:300,minWidth:252});
+  m.on('click',()=>{updIP('air',ap);selNode('air_'+ap.id);});
+  m.on('mouseover',function(){
+    const el=this.getElement();
+    if(el){el.style.filter='drop-shadow(0 0 6px '+airCol[ap.cat]+') brightness(1.15)';el.style.transform+=' scale(1.15)';el.style.zIndex=999;}
+  });
+  m.on('mouseout',function(){
+    const el=this.getElement();
+    if(el){el.style.filter='';el.style.transform=el.style.transform.replace(/ scale\([^)]+\)/,'');el.style.zIndex='';}
+  });
+  airLyr.addLayer(m);
+});
+
+ports.forEach(p=>{
+  if(p.pax<1)return;
+  const s=seaS(p.pax);
+  const icon=makeAnchorIcon(s, seaCol[p.type]);
+  const m=L.marker([p.lat,p.lng],{icon});
+  m.bindPopup(puSea(p),{maxWidth:300,minWidth:252});
+  m.on('click',()=>{updIP('sea',p);selNode('sea_'+p.id);});
+  m.on('mouseover',function(){
+    const el=this.getElement();
+    if(el){el.style.filter='drop-shadow(0 0 6px '+seaCol[p.type]+') brightness(1.15)';el.style.transform+=' scale(1.15)';el.style.zIndex=999;}
+  });
+  m.on('mouseout',function(){
+    const el=this.getElement();
+    if(el){el.style.filter='';el.style.transform=el.style.transform.replace(/ scale\([^)]+\)/,'');el.style.zIndex='';}
+  });
+  seaLyr.addLayer(m);
+});
+
+airLyr.addTo(map); seaLyr.addTo(map);
+
+// ── FILTER ───────────────────────────────────
+let curFilter='all';
+function setFilter(f){
+  curFilter=f;
+  ['all','air','sea'].forEach(x=>{
+    document.getElementById('tab-'+x).className='cat-tab'+(x===f?' a-'+x:'');
+    const fb=document.getElementById('fb-'+x);
+    if(fb) fb.className='fb'+(x===f?' a-'+x:'');
+  });
+  if(f==='all'){airLyr.addTo(map);seaLyr.addTo(map);}
+  else if(f==='air'){airLyr.addTo(map);seaLyr.remove();}
+  else{seaLyr.addTo(map);airLyr.remove();}
+  rebuildSel(); clearAllRoutes();
+}
+
+// ── ROUTE STATE ──────────────────────────────
+let rLayers=[],rfMode='all';
+function setRF(m){
+  rfMode=m;
+  document.querySelectorAll('.rf').forEach(b=>b.classList.remove('active'));
+  const mi={all:'rf-a',dom:'rf-d',int:'rf-i',cru:'rf-c'};
+  document.getElementById(mi[m]).classList.add('active');
+  const v=document.getElementById('nodeSelect').value;
+  if(v) drawRoutes(v);
+}
+function clearAllRoutes(){
+  rLayers.forEach(l=>map.removeLayer(l));rLayers=[];
+  document.getElementById('rp-empty').style.display='block';
+  document.getElementById('rp-stats').style.display='none';
+  document.getElementById('rp-tags').innerHTML='';
+  document.getElementById('leg-air-routes').style.display='none';
+  document.getElementById('leg-sea-routes').style.display='none';
+}
+function drawRoutes(nodeKey){
+  clearAllRoutes();
+  if(!nodeKey)return;
+  document.getElementById('rp-empty').style.display='none';
+  const[mode,id]=nodeKey.split('_');
+  if(mode==='air')drawAR(id);
+  else drawSR(id);
+}
+
+function drawAR(id){
+  const ap=airports.find(a=>a.id===id);
+  if(!ap)return;
+  const r=AR[id]||{};
+  const CC={dom:{c:BLU2,dash:'6,4'},eur:{c:'#C8372A',dash:null},int:{c:'#7C3AED',dash:null}};
+  let nD=0,nE=0,nI=0,tags=[];
+  const types=rfMode==='all'?['dom','eur','int']:rfMode==='dom'?['dom']:rfMode==='int'?['eur','int']:[];
+  const bounds=[[ap.lat,ap.lng]];
+  const typeMap={dom:'dom',eur:'eur',int:'int'};
+
+  types.forEach(t=>{
+    (r[t]||[]).forEach(did=>{
+      const c=DC[did];if(!c)return;
+      const cc=CC[t];
+      const ln=L.polyline([[ap.lat,ap.lng],c],{color:cc.c,weight:1.6,opacity:0.72,dashArray:cc.dash}).addTo(map);
+      ln.bindTooltip(`✈ ${id} → ${did}`,{sticky:true});
+      rLayers.push(ln);
+      const dot=L.circleMarker(c,{radius:t==='int'?5:3.5,fillColor:cc.c,color:'white',weight:1,fillOpacity:0.9}).addTo(map);
+      rLayers.push(dot);
+      bounds.push(c);
+      tags.push(`<span class="rtag" style="background:${cc.c}22;color:${cc.c};border:1px solid ${cc.c}55">${did}</span>`);
+      if(t==='dom')nD++;else if(t==='eur')nE++;else nI++;
+    });
+  });
+
+  if(bounds.length>1)map.fitBounds(L.latLngBounds(bounds).pad(0.08));
+  document.getElementById('rp-stats').style.display='flex';
+  document.getElementById('rp-stats').innerHTML=`
+    <div class="rp-stat"><span class="rp-snum">${nD}</span><span class="rp-slbl">Dom.</span></div>
+    <div class="rp-stat"><span class="rp-snum" style="color:#C8372A">${nE}</span><span class="rp-slbl">Europa</span></div>
+    <div class="rp-stat"><span class="rp-snum" style="color:#7C3AED">${nI}</span><span class="rp-slbl">Intercont.</span></div>
+    <div class="rp-stat"><span class="rp-snum" style="color:${GOLD};font-size:0.82rem">${ap.pax.toLocaleString('es-ES')}</span><span class="rp-slbl">Pax 2025</span></div>`;
+  document.getElementById('rp-tags').innerHTML=tags.join('')||'<span class="rp-empty">Sin rutas en este filtro.</span>';
+  document.getElementById('leg-air-routes').style.display='block';
+}
+
+function drawSR(id){
+  const p=ports.find(x=>x.id===id);
+  if(!p)return;
+  const r=SR[id]||{};
+  const FC=BLU2,CC='#C8372A';
+  let nF=0,nC=0,tags=[];
+  const types=rfMode==='all'||rfMode==='dom'||rfMode==='int'?['fer','cru']:rfMode==='cru'?['cru']:['fer','cru'];
+  const drawFer=rfMode==='all'||rfMode==='int'||rfMode==='dom';
+  const drawCru=rfMode==='all'||rfMode==='cru';
+  const bounds=[[p.lat,p.lng]];
+
+  if(drawFer)(r.fer||[]).forEach(rt=>{
+    const c=DC[rt.d];if(!c)return;
+    const ln=L.polyline([[p.lat,p.lng],c],{color:FC,weight:2,opacity:0.78}).addTo(map);
+    ln.bindTooltip(`<b>⛴️ Ferry: ${p.name} → ${rt.n}</b><br>${rt.i}`,{sticky:true,maxWidth:310});
+    rLayers.push(ln);
+    const dot=L.circleMarker(c,{radius:5.5,fillColor:FC,color:'white',weight:1.5,fillOpacity:0.9}).addTo(map);
+    dot.bindTooltip(`<b>${rt.n}</b>`,{sticky:true});
+    rLayers.push(dot);
+    bounds.push(c);
+    tags.push(`<span class="rtag" style="background:${FC}22;color:${FC};border:1px solid ${FC}55">⛴️ ${rt.n}</span>`);
+    nF++;
+  });
+  if(drawCru)(r.cru||[]).forEach(rt=>{
+    const c=DC[rt.d];if(!c)return;
+    const ln=L.polyline([[p.lat,p.lng],c],{color:CC,weight:2,opacity:0.72,dashArray:'9,5'}).addTo(map);
+    ln.bindTooltip(`<b>🚢 Crucero: ${p.name} → ${rt.n}</b><br>${rt.i}`,{sticky:true,maxWidth:310});
+    rLayers.push(ln);
+    const dot=L.circleMarker(c,{radius:5.5,fillColor:CC,color:'white',weight:1.5,fillOpacity:0.9}).addTo(map);
+    dot.bindTooltip(`<b>${rt.n}</b>`,{sticky:true});
+    rLayers.push(dot);
+    bounds.push(c);
+    tags.push(`<span class="rtag" style="background:${CC}22;color:${CC};border:1px solid ${CC}55">🚢 ${rt.n}</span>`);
+    nC++;
+  });
+
+  if(bounds.length>1)map.fitBounds(L.latLngBounds(bounds).pad(0.1));
+  document.getElementById('rp-stats').style.display='flex';
+  document.getElementById('rp-stats').innerHTML=`
+    <div class="rp-stat"><span class="rp-snum" style="color:${FC}">${nF}</span><span class="rp-slbl">Ferry</span></div>
+    <div class="rp-stat"><span class="rp-snum" style="color:${CC}">${nC}</span><span class="rp-slbl">Crucero</span></div>
+    <div class="rp-stat"><span class="rp-snum" style="color:${GOLD};font-size:0.82rem">${p.pax.toLocaleString('es-ES')}</span><span class="rp-slbl">Pax 2025</span></div>`;
+  document.getElementById('rp-tags').innerHTML=tags.join('')||'<span class="rp-empty">Sin rutas en este filtro.</span>';
+  document.getElementById('leg-sea-routes').style.display='block';
+}
+
+// ── SELECT ────────────────────────────────────
+function rebuildSel(){
+  const oA=document.getElementById('optAir'),oS=document.getElementById('optSea');
+  oA.innerHTML='';oS.innerHTML='';
+  if(curFilter!=='sea') airports.forEach(ap=>{
+    const o=document.createElement('option');
+    o.value='air_'+ap.id;o.textContent=`${ap.id} — ${ap.name}`;oA.appendChild(o);
+  });
+  if(curFilter!=='air') ports.filter(p=>p.pax>=1).forEach(p=>{
+    const o=document.createElement('option');
+    o.value='sea_'+p.id;o.textContent=`${p.id} — ${p.name}`;oS.appendChild(o);
+  });
+}
+rebuildSel();
+function onNodeSel(){const v=document.getElementById('nodeSelect').value;if(v)drawRoutes(v);else clearAllRoutes();}
+function selNode(nk){document.getElementById('nodeSelect').value=nk;drawRoutes(nk);}
+
+// ── INFO PANEL ────────────────────────────────
+function updIP(mode,n){
+  document.getElementById('ip-title').textContent=mode==='air'?`✈️ ${n.name}`:`🚢 ${n.name}`;
+  document.getElementById('ip-sub').textContent=mode==='air'?`${n.id} · ${n.region} · ${airLbl[n.cat]}`:`${n.id} · ${n.region} · ${n.label}`;
+  document.getElementById('ip-rows').innerHTML=mode==='air'?`
+    <div class="ip-row"><span class="ip-lbl">Pasajeros 2025</span><span class="ip-val" style="color:${GOLDD}">${n.pax.toLocaleString('es-ES')}</span></div>
+    <div class="ip-row"><span class="ip-lbl">Cuota de red</span><span class="ip-val">${n.pct}%</span></div>
+    <div class="ip-row"><span class="ip-lbl">Salidas / Llegadas</span><span class="ip-val">${n.dep>0?n.dep.toLocaleString('es-ES')+' / '+n.arr.toLocaleString('es-ES'):'—'}</span></div>
+    <div class="ip-row"><span class="ip-lbl">Rutas directas</span><span class="ip-val">${n.routes>0?n.routes:'—'}</span></div>`:`
+    <div class="ip-row"><span class="ip-lbl">Pasajeros 2025</span><span class="ip-val" style="color:#7BD4EA">${n.pax.toLocaleString('es-ES')}</span></div>
+    <div class="ip-row"><span class="ip-lbl">% sobre total Finlandia</span><span class="ip-val">${n.pct}%</span></div>
+    <div class="ip-row"><span class="ip-lbl">Salidas 2025</span><span class="ip-val">${n.sal.toLocaleString('es-ES')}</span></div>
+    <div class="ip-row"><span class="ip-lbl">Llegadas 2025</span><span class="ip-val">${n.lle.toLocaleString('es-ES')}</span></div>`;
+}
+
+// ── POPUPS ────────────────────────────────────
+function puAir(ap){
+  const col=airCol[ap.cat];
+  return `<div class="pu-inner"><div class="pu-head" style="border-left-color:${col}"><strong>✈️ ${ap.name}</strong><span>${ap.id} · ${ap.region}</span></div>
+  <div class="pu-body">
+    <div class="pu-row"><span class="l">Pasajeros 2025</span><span class="v" style="color:${airCol[ap.cat]};font-weight:600">${ap.pax.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">Cuota de red</span><span class="v">${ap.pct}%</span></div>
+    <div class="pu-row"><span class="l">Salidas / Llegadas</span><span class="v">${ap.dep>0?ap.dep.toLocaleString('es-ES')+' / '+ap.arr.toLocaleString('es-ES'):'—'}</span></div>
+    <div class="pu-row"><span class="l">Rutas directas</span><span class="v">${ap.routes>0?ap.routes:'—'}</span></div>
+    <div class="pu-row"><span class="l">Tipo</span><span class="v">${ap.type}</span></div>
+    <span class="badge ${airBdg[ap.cat]}">${airLbl[ap.cat]}</span>
+    <button class="pu-btn" onclick="openAirM('${ap.id}')">📊 Ver gráficos — ${ap.name}</button>
+  </div></div>`;
+}
+function puSea(p){
+  const col=seaCol[p.type];
+  return `<div class="pu-inner"><div class="pu-head" style="border-left-color:${col}"><strong>🚢 ${p.name}</strong><span>${p.id} · ${p.region}</span></div>
+  <div class="pu-body">
+    <div class="pu-row"><span class="l">Pasajeros 2025</span><span class="v" style="color:${seaCol[p.type]};font-weight:600">${p.pax.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">% del total Finlandia</span><span class="v">${p.pct}%</span></div>
+    <div class="pu-row"><span class="l">Salidas 2025</span><span class="v">${p.sal.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">Llegadas 2025</span><span class="v">${p.lle.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">Jerarquía</span><span class="v" style="font-size:0.7rem">${p.label}</span></div>
+    <span class="badge ${seaBdg[p.type]}">${p.label.split('—')[0].trim()}</span>
+    <button class="pu-btn" onclick="openSeaM('${p.id}')">📊 Ver gráficos — ${p.name}</button>
+  </div></div>`;
+}
+
+// ══════════════════════════════════════════════
+// MINI CHARTS
+// ══════════════════════════════════════════════
+new Chart(document.getElementById('miniAir'),{type:'doughnut',data:{
+  labels:['HEL (83,5%)','RVN (5,5%)','OUL (2,7%)','KTT (2,2%)','Otros (6,1%)'],
+  datasets:[{data:[83.45,5.49,2.68,2.19,6.19],backgroundColor:['#8B0000','#C0392B','#E07B3A','#F4B860','#FAD9B0'],borderWidth:2,borderColor:'#fff'}]
+},options:{responsive:true,cutout:'65%',plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:4,font:{size:8},color:MUT}}}}});
+
+new Chart(document.getElementById('miniSea'),{type:'doughnut',data:{
+  labels:['Helsinki (70,4%)','Turku (12,5%)','Eckerö (7,6%)','Mariehamn (4,8%)','Otros (4,7%)'],
+  datasets:[{data:[70.4,12.5,7.6,4.8,4.7],backgroundColor:['#002855','#005EB8','#2E86AB','#3DAA78','#6BCB77'],borderWidth:2,borderColor:'#fff'}]
+},options:{responsive:true,cutout:'65%',plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:4,font:{size:8},color:MUT}}}}});
+
+new Chart(document.getElementById('miniComp'),{type:'bar',data:{
+  labels:['✈️ Aéreo','🚢 Marítimo'],
+  datasets:[{data:[20467374,13871540],backgroundColor:['#C0392B','#002855'],borderRadius:6}]
+},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${(ctx.raw/1e6).toFixed(2)}M pax`}}},
+  scales:{x:{grid:{color:'#E8F0F8'},ticks:{callback:v=>(v/1e6).toFixed(0)+'M',font:{size:8},color:MUT}},y:{grid:{display:false},ticks:{font:{size:9},color:INK}}}}});
+
+// ══════════════════════════════════════════════
+// MODALS — datos por nodo
+// ══════════════════════════════════════════════
+let MC=[];
+function closeModal(){document.getElementById('modal').classList.remove('open');MC.forEach(c=>c.destroy());MC=[];document.getElementById('m-grid').innerHTML='';}
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+// ── Datos históricos por aeropuerto ──────────────
+const airHist={
+  HEL:{y:['2021','2022','2023','2024','2025'],d:[6100000,12500000,15200000,16400000,17080880]},
+  RVN:{y:['2021','2022','2023','2024','2025'],d:[320000,700000,920000,980000,1123569]},
+  OUL:{y:['2021','2022','2023','2024','2025'],d:[180000,380000,480000,510000,547743]},
+  KTT:{y:['2021','2022','2023','2024','2025'],d:[90000,220000,360000,400000,447922]},
+  TKU:{y:['2021','2022','2023','2024','2025'],d:[70000,150000,230000,255000,279791]},
+  IVL:{y:['2021','2022','2023','2024','2025'],d:[55000,130000,200000,220000,249890]},
+  KUO:{y:['2021','2022','2023','2024','2025'],d:[42000,90000,120000,132000,144514]},
+  TMP:{y:['2021','2022','2023','2024','2025'],d:[38000,85000,115000,128000,140238]},
+  KAO:{y:['2021','2022','2023','2024','2025'],d:[28000,68000,105000,117000,130084]},
+  KAJ:{y:['2022','2023','2024','2025'],d:[26000,36000,39000,43363]},
+  MHQ:{y:['2022','2023','2024','2025'],d:[24000,36000,38000,42308]},
+  ENF:{y:['2022','2023','2024','2025'],d:[22000,34000,38000,41977]},
+  JOE:{y:['2022','2023','2024','2025'],d:[21000,34000,37000,41487]},
+  KEM:{y:['2022','2023','2024','2025'],d:[18000,29000,31500,34829]},
+  KOK:{y:['2022','2023','2024','2025'],d:[17000,27000,29000,32306]},
+  JYV:{y:['2022','2023','2024','2025'],d:[15000,23000,25500,28331]},
+  LPP:{y:['2022','2023','2024','2025'],d:[10000,18000,19000,21367]},
+  VAA:{y:['2022','2023','2024','2025'],d:[8000,14000,15000,16361]},
+  POR:{y:['2022','2023','2024','2025'],d:[5500,10500,11500,12912]},
+  SVL:{y:['2022','2023','2024','2025'],d:[2800,5500,6200,6805]},
+};
+
+// ── Datos históricos por puerto ───────────────────
+const seaHist={
+  HEL:{y:['2015','2017','2019','2020','2022','2023','2024','2025'],d:[12600000,13200000,13900000,3400000,7100000,9200000,9500000,9760016]},
+  TKU:{y:['2019','2020','2022','2023','2024','2025'],d:[1950000,520000,1380000,1580000,1620000,1738125]},
+  ECK:{y:['2019','2020','2022','2023','2024','2025'],d:[1200000,310000,830000,960000,1010000,1058994]},
+  MHQ:{y:['2019','2020','2022','2023','2024','2025'],d:[760000,190000,540000,620000,640000,666845]},
+  NTL:{y:['2019','2020','2022','2023','2024','2025'],d:[390000,98000,240000,310000,325000,344105]},
+  VAA:{y:['2019','2020','2022','2023','2024','2025'],d:[295000,72000,190000,240000,248000,259280]},
+  LNS:{y:['2019','2020','2022','2023','2024','2025'],d:[34000,8000,21000,27000,28500,30153]},
+  KEM:{y:['2021','2022','2023','2024','2025'],d:[1200,2800,5800,6200,6527]},
+  OUL:{y:['2021','2022','2023','2024','2025'],d:[900,2200,4500,4900,5181]},
+  HKT:{y:['2022','2023','2024','2025'],d:[450,1200,1320,1425]},
+  RAU:{y:['2022','2023','2024','2025'],d:[310,900,960,1027]},
+  HAN:{y:['2022','2023','2024','2025'],d:[290,890,950,1021]},
+  PIE:{y:['2023','2024','2025'],d:[2,2,2]},
+};
+
+// ── Rutas por tipo contadas desde AR/SR ──────────
+function countAirRoutes(id){
+  const r=AR[id]||{};
+  return {dom:(r.dom||[]).length, eur:(r.eur||[]).length, int:(r.int||[]).length};
+}
+function countSeaRoutes(id){
+  const r=SR[id]||{};
+  return {fer:(r.fer||[]).length, cru:(r.cru||[]).length};
+}
+
+// ── Modal aeropuerto genérico ─────────────────────
+function openAirM(id){
+  const ap=airports.find(a=>a.id===id);
+  const h=airHist[id]||{y:['2025'],d:[ap.pax]};
+  const rc=countAirRoutes(id);
+  const col=airCol[ap.cat];
+
+  document.getElementById('m-title').textContent=`✈️ ${ap.name} (${ap.id})`;
+  document.getElementById('m-sub').textContent=`${ap.region} · ${airLbl[ap.cat]} · ${ap.type} — Datos 2025`;
+
+  const hasOrig=ap.id==='HEL';
+  document.getElementById('m-grid').innerHTML=`
+    <div class="mc-box"><h4>Evolución histórica de pasajeros</h4><canvas id="mc1"></canvas></div>
+    <div class="mc-box"><h4>Salidas vs Llegadas 2025</h4><canvas id="mc2"></canvas></div>
+    <div class="mc-box"><h4>Distribución de rutas directas</h4><canvas id="mc3"></canvas></div>
+    <div class="mc-box"><h4>Indicadores clave 2025</h4><div id="mc4-kpi" style="display:flex;flex-direction:column;gap:8px;padding:4px 0;"></div></div>
+    ${hasOrig?'<div class="mc-box full"><h4>Procedencia de pasajeros — Helsinki HEL (% mercado emisor)</h4><canvas id="mc5"></canvas></div>':''}
+  `;
+  document.getElementById('modal').classList.add('open');
+
+  // 1 - Histórico
+  MC.push(new Chart(document.getElementById('mc1'),{type:'line',data:{
+    labels:h.y,
+    datasets:[{label:'Pasajeros',data:h.d,borderColor:col,backgroundColor:col+'22',borderWidth:2.5,fill:true,tension:0.35,pointBackgroundColor:col,pointRadius:5}]
+  },options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}},
+    scales:{x:{grid:{color:'#E8F0F8'},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v}}}}}));
+
+  // 2 - Salidas vs Llegadas
+  const hasFL=ap.dep>0;
+  MC.push(new Chart(document.getElementById('mc2'),{type:'doughnut',data:{
+    labels:hasFL?[`Salidas (${ap.dep.toLocaleString('es-ES')})`,`Llegadas (${ap.arr.toLocaleString('es-ES')})`]:['Sin datos de vuelos regulares'],
+    datasets:[{data:hasFL?[ap.dep,ap.arr]:[1],backgroundColor:hasFL?[col,col+'88']:['#ddd'],borderWidth:2,borderColor:'#fff'}]
+  },options:{responsive:true,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:MUT,font:{size:9}}},tooltip:{callbacks:{label:ctx=>hasFL?' '+ctx.raw.toLocaleString('es-ES'):' Sin datos'}}}}}));
+
+  // 3 - Rutas por tipo (bar)
+  const rLabels=[],rData=[],rColors=[];
+  if(rc.dom>0){rLabels.push('Domésticas');rData.push(rc.dom);rColors.push(BLU);}
+  if(rc.eur>0){rLabels.push('Europeas');rData.push(rc.eur);rColors.push('#C8372A');}
+  if(rc.int>0){rLabels.push('Intercont.');rData.push(rc.int);rColors.push('#7C3AED');}
+  if(rLabels.length===0){rLabels.push('Sin rutas directas internacionales');rData.push(0);rColors.push('#ddd');}
+  MC.push(new Chart(document.getElementById('mc3'),{type:'bar',data:{
+    labels:rLabels,
+    datasets:[{data:rData,backgroundColor:rColors,borderRadius:6}]
+  },options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.raw} rutas`}}},
+    scales:{x:{grid:{display:false},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,stepSize:1}}}}}));
+
+  // 4 - KPIs
+  const kpiBox=document.getElementById('mc4-kpi');
+  const kpis=[
+    {l:'Pasajeros totales 2025',v:ap.pax.toLocaleString('es-ES'),c:col},
+    {l:'Cuota de red nacional',v:ap.pct+'%',c:col},
+    {l:'Salidas anuales',v:ap.dep>0?ap.dep.toLocaleString('es-ES'):'—',c:MUT},
+    {l:'Llegadas anuales',v:ap.arr>0?ap.arr.toLocaleString('es-ES'):'—',c:MUT},
+    {l:'Rutas directas totales',v:ap.routes>0?ap.routes:'—',c:MUT},
+    {l:'Tipo de infraestructura',v:ap.type,c:MUT},
+  ];
+  kpiBox.innerHTML=kpis.map(k=>`<div style="display:flex;justify-content:space-between;font-size:0.76rem;padding:5px 0;border-bottom:1px solid #E8F0F8;">
+    <span style="color:${MUT}">${k.l}</span><span style="color:${k.c};font-weight:600">${k.v}</span></div>`).join('');
+
+  // 5 - Procedencia solo HEL
+  if(hasOrig){
+    MC.push(new Chart(document.getElementById('mc5'),{type:'bar',data:{
+      labels:['Estonia','Suecia','Alemania','Reino Unido','Noruega','EE.UU.','Japón','Otros'],
+      datasets:[{label:'%',data:[18.4,12.2,10.1,9.8,6.5,5.2,3.8,34.0],
+        backgroundColor:[BLU2,'#0072A3',GOLD,'#2C7A4E','#E07B20','#C8372A','#7C3AED',BLU5],borderRadius:6}]
+    },options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v+'%'}}}}}));
+  }
+}
+
+// ── Modal puerto genérico ─────────────────────────
+function openSeaM(id){
+  const p=ports.find(x=>x.id===id);
+  const h=seaHist[id]||{y:['2025'],d:[p.pax]};
+  const rc=countSeaRoutes(id);
+  const col=seaCol[p.type];
+
+  document.getElementById('m-title').textContent=`🚢 ${p.name} (${p.id})`;
+  document.getElementById('m-sub').textContent=`${p.region} · ${p.label} — Datos 2025`;
+
+  const hasOrig=p.id==='HEL';
+  document.getElementById('m-grid').innerHTML=`
+    <div class="mc-box"><h4>Evolución histórica de pasajeros</h4><canvas id="ms1"></canvas></div>
+    <div class="mc-box"><h4>Salidas vs Llegadas 2025</h4><canvas id="ms2"></canvas></div>
+    <div class="mc-box"><h4>Rutas activas 2025</h4><canvas id="ms3"></canvas></div>
+    <div class="mc-box"><h4>Indicadores clave 2025</h4><div id="ms4-kpi" style="display:flex;flex-direction:column;gap:8px;padding:4px 0;"></div></div>
+    ${hasOrig?'<div class="mc-box"><h4>Procedencia pasajeros — Puerto Helsinki 2025</h4><canvas id="ms5"></canvas></div><div class="mc-box"><h4>Estacionalidad mensual — Finlandia 2025</h4><canvas id="ms6"></canvas></div>':''}
+  `;
+  document.getElementById('modal').classList.add('open');
+
+  // 1 - Histórico
+  MC.push(new Chart(document.getElementById('ms1'),{type:'line',data:{
+    labels:h.y,
+    datasets:[{label:'Pasajeros',data:h.d,borderColor:col,backgroundColor:col+'22',borderWidth:2.5,fill:true,tension:0.35,pointBackgroundColor:col,pointRadius:5}]
+  },options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}},
+    scales:{x:{grid:{color:'#E8F0F8'},ticks:{color:MUT,font:{size:9}}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v}}}}}));
+
+  // 2 - Salidas vs Llegadas
+  MC.push(new Chart(document.getElementById('ms2'),{type:'doughnut',data:{
+    labels:[`Salidas (${p.sal.toLocaleString('es-ES')})`,`Llegadas (${p.lle.toLocaleString('es-ES')})`],
+    datasets:[{data:[p.sal,p.lle],backgroundColor:[col,col+'88'],borderWidth:2,borderColor:'#fff'}]
+  },options:{responsive:true,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:MUT,font:{size:9}}},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')}}}}}));
+
+  // 3 - Rutas ferry vs crucero
+  const rL=[],rD=[],rC=[];
+  if(rc.fer>0){rL.push('Ferry regular');rD.push(rc.fer);rC.push(BLU2);}
+  if(rc.cru>0){rL.push('Crucero');rD.push(rc.cru);rC.push('#C8372A');}
+  if(rL.length===0){rL.push('Sin rutas registradas');rD.push(0);rC.push('#ddd');}
+  MC.push(new Chart(document.getElementById('ms3'),{type:'bar',data:{
+    labels:rL,
+    datasets:[{data:rD,backgroundColor:rC,borderRadius:6}]
+  },options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.raw} rutas`}}},
+    scales:{x:{grid:{display:false},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,stepSize:1}}}}}));
+
+  // 4 - KPIs
+  const kpiBox=document.getElementById('ms4-kpi');
+  const kpis=[
+    {l:'Pasajeros totales 2025',v:p.pax.toLocaleString('es-ES'),c:col},
+    {l:'% sobre total Finlandia',v:p.pct+'%',c:col},
+    {l:'Salidas 2025',v:p.sal.toLocaleString('es-ES'),c:MUT},
+    {l:'Llegadas 2025',v:p.lle.toLocaleString('es-ES'),c:MUT},
+    {l:'Rutas ferry activas',v:rc.fer,c:BLU2},
+    {l:'Rutas crucero activas',v:rc.cru,c:'#C8372A'},
+  ];
+  kpiBox.innerHTML=kpis.map(k=>`<div style="display:flex;justify-content:space-between;font-size:0.76rem;padding:5px 0;border-bottom:1px solid #E8F0F8;">
+    <span style="color:${MUT}">${k.l}</span><span style="color:${k.c};font-weight:600">${k.v}</span></div>`).join('');
+
+  // 5+6 - Solo Helsinki
+  if(hasOrig){
+    MC.push(new Chart(document.getElementById('ms5'),{type:'pie',data:{
+      labels:['Estonia (77,3%)','Suecia (16,8%)','Alemania (1,7%)','Cruceros (1,4%)','Otros (2,8%)'],
+      datasets:[{data:[7542079,1641553,166234,139000,271150],
+        backgroundColor:['#002855','#005EB8','#2E86AB','#3DAA78','#6BCB77'],borderWidth:2,borderColor:'#fff'}]
+    },options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:MUT,font:{size:8},boxWidth:9,padding:4}},
+      tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}}}}));
+
+    const md=[699384,842735,809085,1005039,1218654,1535737,2088446,1521198,1021764,1143987,904440,1081071];
+    MC.push(new Chart(document.getElementById('ms6'),{type:'bar',data:{
+      labels:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+      datasets:[{data:md,backgroundColor:md.map((_,i)=>i===6?'#002855':i===7?'#005EB8':i>=5&&i<=8?'#2E86AB':'#A8CCEE'),borderRadius:3}]
+    },options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}},
+      scales:{x:{grid:{display:false},ticks:{color:MUT,font:{size:8}}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':(v/1e3).toFixed(0)+'k'}}}}}));
+  }
+}
+// ══════════════════════════════════════════════
+// i18n — SISTEMA DE TRADUCCIÓN TRILINGÜE
+// ══════════════════════════════════════════════
+let curLang = 'es';
+
+const TX = {
+  es: {
+    // Header
+    h1air:'Aéreo', h1sea:'Marítimo',
+    sub:'Práctica 4 Transportes (Adaptación) por José Luis Salvador López · Datos 2025 · Fuentes: Finavia, Statistics Finland, Puerto de Helsinki',
+    st_air:'Pax Aéreo', st_sea:'Pax Marítimo', st_tot:'Total 2025', st_nodes:'Aerop.+Puertos',
+    // Tabs
+    t_all:'Todo', t_air:'Transporte Aéreo', t_sea:'Transporte Marítimo',
+    fb_all:'Todo', fb_air:'Aéreo', fb_sea:'Marítimo',
+    // Legend air
+    leg_air_title:'✈️ Aeropuertos — Jerarquía',
+    leg_air_hub:'Hub Principal · Helsinki-Vantaa (HEL)', leg_air_lap:'Hub Laponia · Rovaniemi (RVN)',
+    leg_air_reg:'Aeropuerto Regional', leg_air_mil:'Civil / Militar',
+    leg_air_routes_title:'✈️ Rutas aéreas activas',
+    leg_r_dom:'Doméstica', leg_r_eur:'Europea', leg_r_int:'Intercontinental',
+    // Legend sea
+    leg_sea_title:'🚢 Puertos — Jerarquía',
+    leg_sea_hub:'Hub Principal · Helsinki', leg_sea_port:'Puerto de Escala (Nv. 2)',
+    leg_sea_aland:'Ferry Åland (Nv. 3)', leg_sea_ferry:'Ferry Regional (Nv. 4)', leg_sea_north:'Puerto Norte (Nv. 4)',
+    leg_sea_routes_title:'🚢 Rutas marítimas activas',
+    leg_r_ferry:'Ferry regular', leg_r_cruise:'Crucero internacional',
+    // Mini chart titles
+    mini_air:'✈️ Distribución pax aéreo 2025',
+    mini_sea:'🚢 Distribución pax marítimo 2025',
+    mini_comp:'📊 Aéreo vs Marítimo total',
+    // Info panel
+    ip_default_title:'Selecciona un nodo en el mapa',
+    ip_default_sub:'Haz clic en aeropuerto o puerto para datos detallados',
+    ip_pax:'Pasajeros 2025', ip_share:'Cuota de red', ip_dep_arr:'Salidas / Llegadas',
+    ip_routes:'Rutas directas', ip_share_fi:'% sobre total Finlandia',
+    ip_dep:'Salidas 2025', ip_arr:'Llegadas 2025',
+    // Route panel
+    rp_title:'🗺️ Rutas interactivas', rp_placeholder:'— Aeropuerto o puerto —',
+    rp_airports:'✈️ Aeropuertos', rp_ports:'🚢 Puertos',
+    rf_all:'Todo', rf_dom:'Dom.', rf_int:'Intl.', rf_cru:'Cru.',
+    rp_empty:'Selecciona un nodo para ver sus rutas.', rp_clear:'✕ Limpiar rutas',
+    // Popup
+    pu_pax:'Pasajeros 2025', pu_share:'Cuota de red', pu_dep_arr:'Salidas / Llegadas',
+    pu_routes:'Rutas directas', pu_type:'Tipo', pu_share_fi:'% del total Finlandia',
+    pu_dep:'Salidas 2025', pu_arr:'Llegadas 2025', pu_hier:'Jerarquía',
+    pu_btn:'📊 Ver gráficos',
+    // Modal air
+    mc_hist:'Evolución histórica de pasajeros', mc_sl:'Salidas vs Llegadas 2025',
+    mc_routes:'Distribución de rutas directas', mc_kpi:'Indicadores clave 2025',
+    mc_orig_air:'Procedencia de pasajeros — Helsinki HEL (% mercado emisor)',
+    mc_sub_air:'Datos 2025',
+    // Modal sea
+    ms_hist:'Evolución histórica de pasajeros', ms_sl:'Salidas vs Llegadas 2025',
+    ms_routes:'Rutas activas 2025', ms_kpi:'Indicadores clave 2025',
+    ms_orig:'Procedencia pasajeros — Puerto Helsinki 2025',
+    ms_season:'Estacionalidad mensual — Finlandia 2025',
+    ms_sub:'Datos 2025',
+    // KPIs air
+    kpi_pax:'Pasajeros totales 2025', kpi_share:'Cuota de red nacional',
+    kpi_dep:'Salidas anuales', kpi_arr:'Llegadas anuales',
+    kpi_routes:'Rutas directas totales', kpi_type:'Tipo de infraestructura',
+    // KPIs sea
+    kpi_pax_fi:'Pasajeros totales 2025', kpi_share_fi:'% sobre total Finlandia',
+    kpi_fdep:'Salidas 2025', kpi_farr:'Llegadas 2025',
+    kpi_fer:'Rutas ferry activas', kpi_cru:'Rutas crucero activas',
+    // Chart labels
+    cl_dom:'Domésticas', cl_eur:'Europeas', cl_int:'Intercont.',
+    cl_no_routes:'Sin rutas directas', cl_no_data:'Sin datos',
+    cl_ferry:'Ferry regular', cl_cruise:'Crucero',
+    cl_no_sea:'Sin rutas registradas',
+    cl_dep:'Salidas', cl_arr:'Llegadas',
+    // Route stats
+    rs_dom:'Dom.', rs_eur:'Europa', rs_int:'Intercont.',
+    rs_ferry:'Ferry', rs_cruise:'Crucero',
+    // airLbl
+    air_hub:'Hub Principal', air_lap:'Hub Laponia', air_reg:'Regional', air_mil:'Civil/Militar',
+    // Season months
+    months:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+  },
+  en: {
+    h1air:'Air', h1sea:'Maritime',
+    sub:'Transport Practice 4 (Adaptation) by José Luis Salvador López · 2025 Data · Sources: Finavia, Statistics Finland, Port of Helsinki',
+    st_air:'Air Pax', st_sea:'Maritime Pax', st_tot:'Total 2025', st_nodes:'Airports+Ports',
+    t_all:'All', t_air:'Air Transport', t_sea:'Maritime Transport',
+    fb_all:'All', fb_air:'Air', fb_sea:'Maritime',
+    leg_air_title:'✈️ Airports — Hierarchy',
+    leg_air_hub:'Main Hub · Helsinki-Vantaa (HEL)', leg_air_lap:'Lapland Hub · Rovaniemi (RVN)',
+    leg_air_reg:'Regional Airport', leg_air_mil:'Civil / Military',
+    leg_air_routes_title:'✈️ Active air routes',
+    leg_r_dom:'Domestic', leg_r_eur:'European', leg_r_int:'Intercontinental',
+    leg_sea_title:'🚢 Ports — Hierarchy',
+    leg_sea_hub:'Main Hub · Helsinki', leg_sea_port:'Port of Call (Lv. 2)',
+    leg_sea_aland:'Åland Ferry (Lv. 3)', leg_sea_ferry:'Regional Ferry (Lv. 4)', leg_sea_north:'Northern Port (Lv. 4)',
+    leg_sea_routes_title:'🚢 Active maritime routes',
+    leg_r_ferry:'Regular ferry', leg_r_cruise:'International cruise',
+    mini_air:'✈️ Air pax distribution 2025',
+    mini_sea:'🚢 Maritime pax distribution 2025',
+    mini_comp:'📊 Air vs Maritime total',
+    ip_default_title:'Select a node on the map',
+    ip_default_sub:'Click on an airport or port to see detailed data',
+    ip_pax:'Passengers 2025', ip_share:'Network share', ip_dep_arr:'Departures / Arrivals',
+    ip_routes:'Direct routes', ip_share_fi:'% of Finland total',
+    ip_dep:'Departures 2025', ip_arr:'Arrivals 2025',
+    rp_title:'🗺️ Interactive routes', rp_placeholder:'— Airport or port —',
+    rp_airports:'✈️ Airports', rp_ports:'🚢 Ports',
+    rf_all:'All', rf_dom:'Dom.', rf_int:'Intl.', rf_cru:'Cruise',
+    rp_empty:'Select a node to view its routes.', rp_clear:'✕ Clear routes',
+    pu_pax:'Passengers 2025', pu_share:'Network share', pu_dep_arr:'Departures / Arrivals',
+    pu_routes:'Direct routes', pu_type:'Type', pu_share_fi:'% of Finland total',
+    pu_dep:'Departures 2025', pu_arr:'Arrivals 2025', pu_hier:'Hierarchy',
+    pu_btn:'📊 View charts',
+    mc_hist:'Historical passenger evolution', mc_sl:'Departures vs Arrivals 2025',
+    mc_routes:'Direct route distribution', mc_kpi:'Key indicators 2025',
+    mc_orig_air:'Passenger origin — Helsinki HEL (% by market)',
+    mc_sub_air:'2025 Data',
+    ms_hist:'Historical passenger evolution', ms_sl:'Departures vs Arrivals 2025',
+    ms_routes:'Active routes 2025', ms_kpi:'Key indicators 2025',
+    ms_orig:'Passenger origin — Port of Helsinki 2025',
+    ms_season:'Monthly seasonality — Finland 2025',
+    ms_sub:'2025 Data',
+    kpi_pax:'Total passengers 2025', kpi_share:'National network share',
+    kpi_dep:'Annual departures', kpi_arr:'Annual arrivals',
+    kpi_routes:'Total direct routes', kpi_type:'Infrastructure type',
+    kpi_pax_fi:'Total passengers 2025', kpi_share_fi:'% of Finland total',
+    kpi_fdep:'Departures 2025', kpi_farr:'Arrivals 2025',
+    kpi_fer:'Active ferry routes', kpi_cru:'Active cruise routes',
+    cl_dom:'Domestic', cl_eur:'European', cl_int:'Intercont.',
+    cl_no_routes:'No direct routes', cl_no_data:'No data',
+    cl_ferry:'Regular ferry', cl_cruise:'Cruise',
+    cl_no_sea:'No routes recorded',
+    cl_dep:'Departures', cl_arr:'Arrivals',
+    rs_dom:'Dom.', rs_eur:'Europe', rs_int:'Intercont.',
+    rs_ferry:'Ferry', rs_cruise:'Cruise',
+    air_hub:'Main Hub', air_lap:'Lapland Hub', air_reg:'Regional', air_mil:'Civil/Military',
+    months:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  },
+  fi: {
+    h1air:'Lento', h1sea:'Meri',
+    sub:'Harjoitus 4 Kuljetukset (Sovitus) · José Luis Salvador López · Tiedot 2025 · Lähteet: Finavia, Tilastokeskus, Helsingin Satama',
+    st_air:'Lentomatkustajat', st_sea:'Merimatkustajat', st_tot:'Yhteensä 2025', st_nodes:'Lentok.+Satamat',
+    t_all:'Kaikki', t_air:'Lentoliikenne', t_sea:'Meriliikenne',
+    fb_all:'Kaikki', fb_air:'Ilma', fb_sea:'Meri',
+    leg_air_title:'✈️ Lentoasemat — Hierarkia',
+    leg_air_hub:'Päähubi · Helsinki-Vantaa (HEL)', leg_air_lap:'Lapin hubi · Rovaniemi (RVN)',
+    leg_air_reg:'Alueellinen lentoasema', leg_air_mil:'Siviili / Sotilas',
+    leg_air_routes_title:'✈️ Aktiiviset lentoreitit',
+    leg_r_dom:'Kotimaa', leg_r_eur:'Eurooppa', leg_r_int:'Mannertenvälinen',
+    leg_sea_title:'🚢 Satamat — Hierarkia',
+    leg_sea_hub:'Päähubi · Helsinki', leg_sea_port:'Käyntisatama (Taso 2)',
+    leg_sea_aland:'Ahvenanmaan lautta (Taso 3)', leg_sea_ferry:'Alueellinen lautta (Taso 4)', leg_sea_north:'Pohjoinen satama (Taso 4)',
+    leg_sea_routes_title:'🚢 Aktiiviset merireitit',
+    leg_r_ferry:'Säännöllinen lauttayhteys', leg_r_cruise:'Kansainvälinen risteilyreitti',
+    mini_air:'✈️ Lentomatkustajien jakauma 2025',
+    mini_sea:'🚢 Merimatkustajien jakauma 2025',
+    mini_comp:'📊 Lento- vs meriliikenne yhteensä',
+    ip_default_title:'Valitse solmu kartalta',
+    ip_default_sub:'Napsauta lentoasemaa tai satamaa nähdäksesi tiedot',
+    ip_pax:'Matkustajat 2025', ip_share:'Verkon osuus', ip_dep_arr:'Lähdöt / Saapumiset',
+    ip_routes:'Suorat reitit', ip_share_fi:'% Suomen kokonaismäärästä',
+    ip_dep:'Lähdöt 2025', ip_arr:'Saapumiset 2025',
+    rp_title:'🗺️ Interaktiiviset reitit', rp_placeholder:'— Lentoasema tai satama —',
+    rp_airports:'✈️ Lentoasemat', rp_ports:'🚢 Satamat',
+    rf_all:'Kaikki', rf_dom:'Kotim.', rf_int:'Kansv.', rf_cru:'Risteil.',
+    rp_empty:'Valitse solmu nähdäksesi reitit.', rp_clear:'✕ Tyhjennä reitit',
+    pu_pax:'Matkustajat 2025', pu_share:'Verkon osuus', pu_dep_arr:'Lähdöt / Saapumiset',
+    pu_routes:'Suorat reitit', pu_type:'Tyyppi', pu_share_fi:'% Suomen kokonaismäärästä',
+    pu_dep:'Lähdöt 2025', pu_arr:'Saapumiset 2025', pu_hier:'Hierarkia',
+    pu_btn:'📊 Näytä kaaviot',
+    mc_hist:'Historiallinen matkustajamäärä', mc_sl:'Lähdöt vs Saapumiset 2025',
+    mc_routes:'Suorien reittien jakauma', mc_kpi:'Keskeiset tunnusluvut 2025',
+    mc_orig_air:'Matkustajien lähtömaat — Helsinki HEL (%)',
+    mc_sub_air:'Tiedot 2025',
+    ms_hist:'Historiallinen matkustajamäärä', ms_sl:'Lähdöt vs Saapumiset 2025',
+    ms_routes:'Aktiiviset reitit 2025', ms_kpi:'Keskeiset tunnusluvut 2025',
+    ms_orig:'Matkustajien lähtömaat — Helsingin Satama 2025',
+    ms_season:'Kuukausittainen kausiluonteisuus — Suomi 2025',
+    ms_sub:'Tiedot 2025',
+    kpi_pax:'Matkustajat yhteensä 2025', kpi_share:'Kansallinen verkon osuus',
+    kpi_dep:'Vuotuiset lähdöt', kpi_arr:'Vuotuiset saapumiset',
+    kpi_routes:'Suorat reitit yhteensä', kpi_type:'Infrastruktuurin tyyppi',
+    kpi_pax_fi:'Matkustajat yhteensä 2025', kpi_share_fi:'% Suomen kokonaismäärästä',
+    kpi_fdep:'Lähdöt 2025', kpi_farr:'Saapumiset 2025',
+    kpi_fer:'Aktiiviset lauttareitit', kpi_cru:'Aktiiviset risteilyreitit',
+    cl_dom:'Kotimaa', cl_eur:'Eurooppa', cl_int:'Mannert.',
+    cl_no_routes:'Ei suoria reittejä', cl_no_data:'Ei tietoja',
+    cl_ferry:'Säännöllinen lautta', cl_cruise:'Risteilyreitti',
+    cl_no_sea:'Ei rekisteröityjä reittejä',
+    cl_dep:'Lähdöt', cl_arr:'Saapumiset',
+    rs_dom:'Kotim.', rs_eur:'Eurooppa', rs_int:'Mannert.',
+    rs_ferry:'Lautta', rs_cruise:'Risteilyt',
+    air_hub:'Päähubi', air_lap:'Lapin hubi', air_reg:'Alueellinen', air_mil:'Siviili/Sotilas',
+    months:['Tammi','Helmi','Maalis','Huhti','Touko','Kesä','Heinä','Elo','Syys','Loka','Marras','Joulu'],
+  }
+};
+
+// Map of element IDs → translation keys
+const ID_MAP = {
+  'h1-air':'h1air','h1-sea':'h1sea','hdr-sub':'sub',
+  'st-air':'st_air','st-sea':'st_sea','st-tot':'st_tot','st-nodes':'st_nodes',
+  't-all':'t_all','t-air':'t_air','t-sea':'t_sea',
+  'fb-t-all':'fb_all','fb-t-air':'fb_air','fb-t-sea':'fb_sea',
+  'leg-air-title':'leg_air_title','leg-air-hub':'leg_air_hub','leg-air-lap':'leg_air_lap',
+  'leg-air-reg':'leg_air_reg','leg-air-mil':'leg_air_mil',
+  'leg-air-routes-title':'leg_air_routes_title',
+  'leg-r-dom':'leg_r_dom','leg-r-eur':'leg_r_eur','leg-r-int':'leg_r_int',
+  'leg-sea-title':'leg_sea_title','leg-sea-hub':'leg_sea_hub','leg-sea-port':'leg_sea_port',
+  'leg-sea-aland':'leg_sea_aland','leg-sea-ferry':'leg_sea_ferry','leg-sea-north':'leg_sea_north',
+  'leg-sea-routes-title':'leg_sea_routes_title',
+  'leg-r-ferry':'leg_r_ferry','leg-r-cruise':'leg_r_cruise',
+  'mini-air-h':'mini_air','mini-sea-h':'mini_sea','mini-comp-h':'mini_comp',
+  'rp-title':'rp_title','rp-empty':'rp_empty','rp-clear':'rp_clear',
+  'rf-t-all':'rf_all','rf-t-dom':'rf_dom','rf-t-int':'rf_int','rf-t-cru':'rf_cru',
+};
+
+function applyLang(lang) {
+  curLang = lang;
+  const t = TX[lang];
+
+  // Update lang buttons
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${lang}'`));
+  });
+
+  // Bulk update via ID_MAP
+  for (const [id, key] of Object.entries(ID_MAP)) {
+    const el = document.getElementById(id);
+    if (el && t[key] !== undefined) el.textContent = t[key];
+  }
+
+  // Select placeholder
+  const sel = document.getElementById('nodeSelect');
+  if (sel && sel.options[0]) sel.options[0].textContent = t.rp_placeholder;
+
+  // Optgroup labels
+  const oA = document.getElementById('optAir');
+  const oS = document.getElementById('optSea');
+  if (oA) oA.label = t.rp_airports;
+  if (oS) oS.label = t.rp_ports;
+
+  // Info panel — only reset if showing default state
+  const ipTitle = document.getElementById('ip-title');
+  const ipSub   = document.getElementById('ip-sub');
+  if (ipTitle && ipTitle.dataset.state !== 'active') {
+    ipTitle.textContent = t.ip_default_title;
+    ipSub.textContent   = t.ip_default_sub;
+  }
+
+  // Update airLbl used in popups and modals
+  airLbl.hub     = t.air_hub;
+  airLbl.lapland = t.air_lap;
+  airLbl.regional= t.air_reg;
+  airLbl.military= t.air_mil;
+
+  // html lang attribute
+  document.documentElement.lang = lang;
+}
+
+// ── Override puAir / puSea to use curLang ────────────
+const _origPuAir = puAir;
+window.puAir = function(ap) {
+  const t = TX[curLang]; const col = airCol[ap.cat];
+  return `<div class="pu-inner"><div class="pu-head" style="border-left-color:${col}"><strong>✈️ ${ap.name}</strong><span>${ap.id} · ${ap.region}</span></div>
+  <div class="pu-body">
+    <div class="pu-row"><span class="l">${t.pu_pax}</span><span class="v" style="color:${airCol[ap.cat]};font-weight:600">${ap.pax.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">${t.pu_share}</span><span class="v">${ap.pct}%</span></div>
+    <div class="pu-row"><span class="l">${t.pu_dep_arr}</span><span class="v">${ap.dep>0?ap.dep.toLocaleString('es-ES')+' / '+ap.arr.toLocaleString('es-ES'):'—'}</span></div>
+    <div class="pu-row"><span class="l">${t.pu_routes}</span><span class="v">${ap.routes>0?ap.routes:'—'}</span></div>
+    <div class="pu-row"><span class="l">${t.pu_type}</span><span class="v">${ap.type}</span></div>
+    <span class="badge ${airBdg[ap.cat]}">${airLbl[ap.cat]}</span>
+    <button class="pu-btn" onclick="openAirM('${ap.id}')">${t.pu_btn} — ${ap.name}</button>
+  </div></div>`;
+};
+
+const _origPuSea = puSea;
+window.puSea = function(p) {
+  const t = TX[curLang]; const col = seaCol[p.type];
+  return `<div class="pu-inner"><div class="pu-head" style="border-left-color:${col}"><strong>🚢 ${p.name}</strong><span>${p.id} · ${p.region}</span></div>
+  <div class="pu-body">
+    <div class="pu-row"><span class="l">${t.pu_pax}</span><span class="v" style="color:${seaCol[p.type]};font-weight:600">${p.pax.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">${t.pu_share_fi}</span><span class="v">${p.pct}%</span></div>
+    <div class="pu-row"><span class="l">${t.pu_dep}</span><span class="v">${p.sal.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">${t.pu_arr}</span><span class="v">${p.lle.toLocaleString('es-ES')}</span></div>
+    <div class="pu-row"><span class="l">${t.pu_hier}</span><span class="v" style="font-size:0.7rem">${p.label}</span></div>
+    <span class="badge ${seaBdg[p.type]}">${p.label.split('—')[0].trim()}</span>
+    <button class="pu-btn" onclick="openSeaM('${p.id}')">${t.pu_btn} — ${p.name}</button>
+  </div></div>`;
+};
+
+// ── Override updIP to use curLang ────────────────────
+window.updIP = function(mode, n) {
+  const t = TX[curLang];
+  const ipTitle = document.getElementById('ip-title');
+  const ipSub   = document.getElementById('ip-sub');
+  ipTitle.dataset.state = 'active';
+  ipSub.dataset.state   = 'active';
+  ipTitle.textContent = mode==='air' ? `✈️ ${n.name}` : `🚢 ${n.name}`;
+  ipSub.textContent   = mode==='air'
+    ? `${n.id} · ${n.region} · ${airLbl[n.cat]}`
+    : `${n.id} · ${n.region} · ${n.label}`;
+  document.getElementById('ip-rows').innerHTML = mode==='air' ? `
+    <div class="ip-row"><span class="ip-lbl">${t.ip_pax}</span><span class="ip-val" style="color:${GOLDD}">${n.pax.toLocaleString('es-ES')}</span></div>
+    <div class="ip-row"><span class="ip-lbl">${t.ip_share}</span><span class="ip-val">${n.pct}%</span></div>
+    <div class="ip-row"><span class="ip-lbl">${t.ip_dep_arr}</span><span class="ip-val">${n.dep>0?n.dep.toLocaleString('es-ES')+' / '+n.arr.toLocaleString('es-ES'):'—'}</span></div>
+    <div class="ip-row"><span class="ip-lbl">${t.ip_routes}</span><span class="ip-val">${n.routes>0?n.routes:'—'}</span></div>` : `
+    <div class="ip-row"><span class="ip-lbl">${t.ip_pax}</span><span class="ip-val" style="color:#7BD4EA">${n.pax.toLocaleString('es-ES')}</span></div>
+    <div class="ip-row"><span class="ip-lbl">${t.ip_share_fi}</span><span class="ip-val">${n.pct}%</span></div>
+    <div class="ip-row"><span class="ip-lbl">${t.ip_dep}</span><span class="ip-val">${n.sal.toLocaleString('es-ES')}</span></div>
+    <div class="ip-row"><span class="ip-lbl">${t.ip_arr}</span><span class="ip-val">${n.lle.toLocaleString('es-ES')}</span></div>`;
+};
+
+// ── Override openAirM to use curLang ─────────────────
+const _origOpenAirM = openAirM;
+window.openAirM = function(id) {
+  const t = TX[curLang];
+  const ap = airports.find(a=>a.id===id);
+  const h  = airHist[id]||{y:['2025'],d:[ap.pax]};
+  const rc = countAirRoutes(id);
+  const col = airCol[ap.cat];
+  document.getElementById('m-title').textContent = `✈️ ${ap.name} (${ap.id})`;
+  document.getElementById('m-sub').textContent   = `${ap.region} · ${airLbl[ap.cat]} · ${ap.type} — ${t.mc_sub_air}`;
+  const hasOrig = ap.id==='HEL';
+  document.getElementById('m-grid').innerHTML = `
+    <div class="mc-box"><h4>${t.mc_hist}</h4><canvas id="mc1"></canvas></div>
+    <div class="mc-box"><h4>${t.mc_sl}</h4><canvas id="mc2"></canvas></div>
+    <div class="mc-box"><h4>${t.mc_routes}</h4><canvas id="mc3"></canvas></div>
+    <div class="mc-box"><h4>${t.mc_kpi}</h4><div id="mc4-kpi" style="display:flex;flex-direction:column;gap:8px;padding:4px 0;"></div></div>
+    ${hasOrig?`<div class="mc-box full"><h4>${t.mc_orig_air}</h4><canvas id="mc5"></canvas></div>`:''}`;
+  document.getElementById('modal').classList.add('open');
+
+  MC.push(new Chart(document.getElementById('mc1'),{type:'line',data:{labels:h.y,datasets:[{label:t.ip_pax,data:h.d,borderColor:col,backgroundColor:col+'22',borderWidth:2.5,fill:true,tension:0.35,pointBackgroundColor:col,pointRadius:5}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}},scales:{x:{grid:{color:'#E8F0F8'},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v}}}}}));
+
+  const hasFL=ap.dep>0;
+  MC.push(new Chart(document.getElementById('mc2'),{type:'doughnut',data:{
+    labels:hasFL?[`${t.cl_dep} (${ap.dep.toLocaleString('es-ES')})`,`${t.cl_arr} (${ap.arr.toLocaleString('es-ES')})`]:[t.cl_no_data],
+    datasets:[{data:hasFL?[ap.dep,ap.arr]:[1],backgroundColor:hasFL?[col,col+'88']:['#ddd'],borderWidth:2,borderColor:'#fff'}]
+  },options:{responsive:true,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:MUT,font:{size:9}}},tooltip:{callbacks:{label:ctx=>hasFL?' '+ctx.raw.toLocaleString('es-ES'):' '+t.cl_no_data}}}}}));
+
+  const rL=[],rD=[],rC=[];
+  if(rc.dom>0){rL.push(t.cl_dom);rD.push(rc.dom);rC.push(BLU);}
+  if(rc.eur>0){rL.push(t.cl_eur);rD.push(rc.eur);rC.push('#C8372A');}
+  if(rc.int>0){rL.push(t.cl_int);rD.push(rc.int);rC.push('#7C3AED');}
+  if(!rL.length){rL.push(t.cl_no_routes);rD.push(0);rC.push('#ddd');}
+  MC.push(new Chart(document.getElementById('mc3'),{type:'bar',data:{labels:rL,datasets:[{data:rD,backgroundColor:rC,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,stepSize:1}}}}}));
+
+  document.getElementById('mc4-kpi').innerHTML=[
+    {l:t.kpi_pax, v:ap.pax.toLocaleString('es-ES'), c:col},
+    {l:t.kpi_share, v:ap.pct+'%', c:col},
+    {l:t.kpi_dep, v:ap.dep>0?ap.dep.toLocaleString('es-ES'):'—', c:MUT},
+    {l:t.kpi_arr, v:ap.arr>0?ap.arr.toLocaleString('es-ES'):'—', c:MUT},
+    {l:t.kpi_routes, v:ap.routes>0?ap.routes:'—', c:MUT},
+    {l:t.kpi_type, v:ap.type, c:MUT},
+  ].map(k=>`<div style="display:flex;justify-content:space-between;font-size:0.76rem;padding:5px 0;border-bottom:1px solid #E8F0F8;"><span style="color:${MUT}">${k.l}</span><span style="color:${k.c};font-weight:600">${k.v}</span></div>`).join('');
+
+  if(hasOrig){
+    MC.push(new Chart(document.getElementById('mc5'),{type:'bar',data:{
+      labels:['Estonia','Sverige','Deutschland','United Kingdom','Norge','USA','Japan',t.cl_dom==='Kotimaa'?'Muut':'Others'],
+      datasets:[{label:'%',data:[18.4,12.2,10.1,9.8,6.5,5.2,3.8,34.0],backgroundColor:[BLU2,'#0072A3',GOLD,'#2C7A4E','#E07B20','#C8372A','#7C3AED',BLU5],borderRadius:6}]
+    },options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v+'%'}}}}}));
+  }
+};
+
+// ── Override openSeaM to use curLang ─────────────────
+const _origOpenSeaM = openSeaM;
+window.openSeaM = function(id) {
+  const t = TX[curLang];
+  const p  = ports.find(x=>x.id===id);
+  const h  = seaHist[id]||{y:['2025'],d:[p.pax]};
+  const rc = countSeaRoutes(id);
+  const col = seaCol[p.type];
+  document.getElementById('m-title').textContent = `🚢 ${p.name} (${p.id})`;
+  document.getElementById('m-sub').textContent   = `${p.region} · ${p.label} — ${t.ms_sub}`;
+  const hasOrig = p.id==='HEL';
+  document.getElementById('m-grid').innerHTML = `
+    <div class="mc-box"><h4>${t.ms_hist}</h4><canvas id="ms1"></canvas></div>
+    <div class="mc-box"><h4>${t.ms_sl}</h4><canvas id="ms2"></canvas></div>
+    <div class="mc-box"><h4>${t.ms_routes}</h4><canvas id="ms3"></canvas></div>
+    <div class="mc-box"><h4>${t.ms_kpi}</h4><div id="ms4-kpi" style="display:flex;flex-direction:column;gap:8px;padding:4px 0;"></div></div>
+    ${hasOrig?`<div class="mc-box"><h4>${t.ms_orig}</h4><canvas id="ms5"></canvas></div><div class="mc-box"><h4>${t.ms_season}</h4><canvas id="ms6"></canvas></div>`:''}`;
+  document.getElementById('modal').classList.add('open');
+
+  MC.push(new Chart(document.getElementById('ms1'),{type:'line',data:{labels:h.y,datasets:[{label:t.ip_pax,data:h.d,borderColor:col,backgroundColor:col+'22',borderWidth:2.5,fill:true,tension:0.35,pointBackgroundColor:col,pointRadius:5}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}},scales:{x:{grid:{color:'#E8F0F8'},ticks:{color:MUT,font:{size:9}}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v}}}}}));
+
+  MC.push(new Chart(document.getElementById('ms2'),{type:'doughnut',data:{
+    labels:[`${t.cl_dep} (${p.sal.toLocaleString('es-ES')})`,`${t.cl_arr} (${p.lle.toLocaleString('es-ES')})`],
+    datasets:[{data:[p.sal,p.lle],backgroundColor:[col,col+'88'],borderWidth:2,borderColor:'#fff'}]
+  },options:{responsive:true,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:MUT,font:{size:9}}},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')}}}}}));
+
+  const rL=[],rD=[],rC=[];
+  if(rc.fer>0){rL.push(t.cl_ferry);rD.push(rc.fer);rC.push(BLU2);}
+  if(rc.cru>0){rL.push(t.cl_cruise);rD.push(rc.cru);rC.push('#C8372A');}
+  if(!rL.length){rL.push(t.cl_no_sea);rD.push(0);rC.push('#ddd');}
+  MC.push(new Chart(document.getElementById('ms3'),{type:'bar',data:{labels:rL,datasets:[{data:rD,backgroundColor:rC,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:MUT}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,stepSize:1}}}}}));
+
+  document.getElementById('ms4-kpi').innerHTML=[
+    {l:t.kpi_pax_fi, v:p.pax.toLocaleString('es-ES'), c:col},
+    {l:t.kpi_share_fi, v:p.pct+'%', c:col},
+    {l:t.kpi_fdep, v:p.sal.toLocaleString('es-ES'), c:MUT},
+    {l:t.kpi_farr, v:p.lle.toLocaleString('es-ES'), c:MUT},
+    {l:t.kpi_fer, v:rc.fer, c:BLU2},
+    {l:t.kpi_cru, v:rc.cru, c:'#C8372A'},
+  ].map(k=>`<div style="display:flex;justify-content:space-between;font-size:0.76rem;padding:5px 0;border-bottom:1px solid #E8F0F8;"><span style="color:${MUT}">${k.l}</span><span style="color:${k.c};font-weight:600">${k.v}</span></div>`).join('');
+
+  if(hasOrig){
+    MC.push(new Chart(document.getElementById('ms5'),{type:'pie',data:{
+      labels:['Estonia (77,3%)','Sverige (16,8%)','Deutschland (1,7%)',t.cl_cruise+' (1,4%)','+ (2,8%)'],
+      datasets:[{data:[7542079,1641553,166234,139000,271150],backgroundColor:['#002855','#005EB8','#2E86AB','#3DAA78','#6BCB77'],borderWidth:2,borderColor:'#fff'}]
+    },options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:MUT,font:{size:8},boxWidth:9,padding:4}},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}}}}));
+
+    const md=[699384,842735,809085,1005039,1218654,1535737,2088446,1521198,1021764,1143987,904440,1081071];
+    MC.push(new Chart(document.getElementById('ms6'),{type:'bar',data:{
+      labels:t.months,
+      datasets:[{data:md,backgroundColor:md.map((_,i)=>i===6?'#002855':i===7?'#005EB8':i>=5&&i<=8?'#2E86AB':'#A8CCEE'),borderRadius:3}]
+    },options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.raw.toLocaleString('es-ES')+' pax'}}},scales:{x:{grid:{display:false},ticks:{color:MUT,font:{size:8}}},y:{grid:{color:'#E8F0F8'},ticks:{color:MUT,callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':(v/1e3).toFixed(0)+'k'}}}}}));
+  }
+};
+</script>
+</body>
+</html>
